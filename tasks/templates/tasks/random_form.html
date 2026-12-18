@@ -1,0 +1,593 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="page-title">Тренировочная олимпиада</h1>
+
+{% if active_olympiad %}
+    <!-- Блок активной олимпиады -->
+    {{ active_olympiad|json_script:"active-olympiad-data" }}
+    <div id="active-olympiad" style="background: #e3f2fd; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #90caf9;">
+        <h2>⏳ Олимпиада уже началась!</h2>
+        <p>Осталось времени: <strong id="active-timer">--:--:--</strong></p>
+        <a href="{% url 'pdf_viewer' filename=active_olympiad.filename %}" class="button" style="font-size: 1.2em; padding: 10px 30px;">Продолжить олимпиаду</a>
+        <p style="margin-top: 10px; font-size: 0.9em; color: #555;">Вы можете закрыть эту страницу и вернуться позже — таймер продолжит идти.</p>
+    </div>
+{% else %}
+    <!-- Основной контент (когда нет активной олимпиады) -->
+
+    {% if user.is_authenticated %}
+        {% if no_schedule %}
+            <div id="no-schedule-message" style="background-color: var(--warning-bg); padding: 15px; border-radius: 5px; margin-bottom: 20px; border: 1px solid var(--warning-border); color: var(--warning-text);">
+                <p style="margin: 0;">⚠️ Олимпиада не настроена. Пожалуйста, <a href="{% url 'profile' %}?tab=olympiad" style="color: var(--button-bg);">настройте расписание</a> в профиле для выбранного предмета.</p>
+            </div>
+        {% else %}
+            {{ target_timestamp|json_script:"target-timestamp" }}
+            {{ olympiad_duration|json_script:"olympiad-duration" }}
+            <div id="countdown-to-olympiad" style="background-color: #e3f2fd; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+                <h2>До следующей тренировочной олимпиады осталось:</h2>
+                <p id="countdown-timer" style="font-size: 24px; font-weight: bold;">...</p>
+                {% if olympiad_time and olympiad_duration %}
+                    <p>Олимпиада состоится в {{ olympiad_time }} и продлится {{ olympiad_duration }} ч.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <div id="instruction" style="background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 20px;">
+        <h3 style="font-size: 1.1em;">Пожалуйста, прочитайте внимательно этот текст перед тем, как начать олимпиаду.</h3>
+        <p>Если время олимпиады ещё не наступило, вы можете проверить работоспособность функции создания pdf с помощью кнопки "Проверка олимпиады".</p>
+        <p>У вас будет возможность начать олимпиаду за 20 минут до и за 10 минут после официального начала. Иначе, будет считаться, что вы опоздали и вы не сможете начать олимпиаду.</p>
+        <p>По окончанию олимпиады, вы сможете себя проверить по официальным критериям, найденным в интернете.</p>
+    </div>
+
+    {% if not active_olympiad %}
+    <form method="post" id="olympiad-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" id="action-hidden" value="practice">
+        <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-top: 20px;">
+            {% if can_start %}
+                <button type="submit" class="button" style="font-size: 1em; padding: 10px 25px;" onclick="document.getElementById('action-hidden').value='olympiad';">Начать олимпиаду</button>
+            {% else %}
+                <button type="submit" class="button" style="font-size: 1em; padding: 10px 25px;" onclick="document.getElementById('action-hidden').value='practice';">Проверка олимпиады</button>
+            {% endif %}
+        </div>
+    </form>
+    {% endif %}
+
+    <div id="print-timer-container" style="display: none; margin-top: 20px; padding: 15px; background-color: #ffeb3b; border-radius: 5px;">
+        <h2>Время на печать:</h2>
+        <p id="print-timer" style="font-size: 48px; font-weight: bold; text-align: center;">05:00</p>
+        <button id="printed-button" class="button">Я распечатал</button>
+    </div>
+
+    <div id="olympiad-timer-container" style="display: none; margin-top: 20px; padding: 15px; border: 2px solid #4caf50; border-radius: 5px;">
+        <h2>Время до окончания олимпиады:</h2>
+        <p id="olympiad-timer" style="font-size: 48px; font-weight: bold; text-align: center;">00:00</p>
+        <button id="finish-early-button" class="button">Досрочно завершить олимпиаду</button>
+    </div>
+
+    <div id="post-olympiad-marking" style="display: none; margin-top: 20px; padding: 15px; border: 2px solid #2196f3; border-radius: 5px; text-align: center;">
+        <h3>Отметьте решённые задачи</h3>
+        <div id="tasks-table-container"></div>
+        <p><a href="/" class="button" style="margin-top: 10px;">Главная</a></p>
+    </div>
+{% endif %}
+
+<script>
+    (function() {
+        // --- Данные из JSON-тегов (безопасно) ---
+        function getJsonData(id) {
+            var el = document.getElementById(id);
+            if (!el) return null;
+            try {
+                return JSON.parse(el.textContent);
+            } catch (e) {
+                console.warn('Ошибка парсинга ' + id, e);
+                return null;
+            }
+        }
+
+        var targetTimestamp = getJsonData('target-timestamp');
+        var olympiadDurationHours = getJsonData('olympiad-duration');
+        var activeData = getJsonData('active-olympiad-data');
+
+        // Если есть активная олимпиада
+        if (activeData) {
+            var timerEl = document.getElementById('active-timer');
+            if (timerEl) {
+                var remaining = activeData.remaining || 0;
+                function formatTime(sec) {
+                    var h = Math.floor(sec / 3600);
+                    var m = Math.floor((sec % 3600) / 60);
+                    var s = sec % 60;
+                    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+                }
+                timerEl.textContent = formatTime(remaining);
+                var interval = setInterval(function() {
+                    remaining -= 1;
+                    if (remaining <= 0) {
+                        clearInterval(interval);
+                        timerEl.textContent = '00:00:00';
+                        location.reload();
+                        return;
+                    }
+                    timerEl.textContent = formatTime(remaining);
+                }, 1000);
+            }
+            // Дальше скрипт для активной олимпиады не выполняется
+            return;
+        }
+
+        // ---- Далее только если нет активной олимпиады ----
+
+        var countdownDiv = document.getElementById('countdown-to-olympiad');
+        var countdownTimer = document.getElementById('countdown-timer');
+        var mainButton = document.getElementById('main-button');
+        var actionInput = document.getElementById('action');
+        var olympiadForm = document.getElementById('olympiad-form');
+        var instruction = document.getElementById('instruction');
+        var printContainer = document.getElementById('print-timer-container');
+        var olympiadContainer = document.getElementById('olympiad-timer-container');
+        var congratulationsContainer = document.getElementById('congratulations-container');
+        var postOlympiadMarking = document.getElementById('post-olympiad-marking');
+        var tasksTableContainer = document.getElementById('tasks-table-container');
+        var printTimer = document.getElementById('print-timer');
+        var olympiadTimer = document.getElementById('olympiad-timer');
+        var printedButton = document.getElementById('printed-button');
+        var finishEarlyButton = document.getElementById('finish-early-button');
+        var saveSolvedButton = document.getElementById('save-solved');
+        var skipButton = document.getElementById('skip-saving');
+
+        var printInterval = null;
+        var olympiadInterval = null;
+        var printStartTime = null;
+        var olympiadStartTime = null;
+        var olympiadTotalSeconds = olympiadDurationHours ? olympiadDurationHours * 3600 : 0;
+        var postOlympiadTasks = null;
+
+        function updateCountdown() {
+            if (!countdownTimer || !targetTimestamp) return;
+            var now = Math.floor(Date.now() / 1000);
+            var diffSeconds = targetTimestamp - now;
+            if (diffSeconds <= 0) {
+                var deadline = targetTimestamp + 600;
+                if (now < deadline) {
+                    countdownTimer.textContent = "Время наступило! Начните скорей олимпиаду.";
+                } else {
+                    countdownTimer.textContent = "Время наступило! Обновите страницу.";
+                }
+                return;
+            }
+            if (diffSeconds <= 1200 && diffSeconds > 0 && !sessionStorage.getItem('olympiad_reloaded')) {
+                sessionStorage.setItem('olympiad_reloaded', 'true');
+                location.reload();
+            }
+            var days = Math.floor(diffSeconds / 86400);
+            var hours = Math.floor((diffSeconds % 86400) / 3600);
+            var minutes = Math.floor((diffSeconds % 3600) / 60);
+            var seconds = diffSeconds % 60;
+            countdownTimer.textContent = days + " дн " + hours + " ч " + minutes + " мин " + seconds + " сек";
+        }
+
+        if (targetTimestamp && targetTimestamp > 0) {
+            setInterval(updateCountdown, 1000);
+        } else if (countdownDiv) {
+            countdownDiv.style.display = 'none';
+        }
+
+        // Загрузка состояния из sessionStorage
+        function loadStateFromStorage() {
+            var state = sessionStorage.getItem('olympiadState');
+            if (state) {
+                state = JSON.parse(state);
+                if (state.stage === 'printing') {
+                    printStartTime = state.startTime;
+                    showPrintStage();
+                    startPrintTimer();
+                } else if (state.stage === 'solving') {
+                    olympiadStartTime = state.startTime;
+                    showOlympiadStage();
+                    startOlympiadTimer();
+                } else if (state.stage === 'finished') {
+                    showCongratulations();
+                }
+            }
+        }
+
+        function saveStateToStorage(stage, startTime) {
+            sessionStorage.setItem('olympiadState', JSON.stringify({ stage: stage, startTime: startTime }));
+        }
+
+        function clearState() {
+            sessionStorage.removeItem('olympiadState');
+        }
+
+        // Обработка отправки формы
+        document.getElementById('olympiad-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            var form = this;
+            var button = e.submitter; // кнопка, вызвавшая отправку
+            if (!button) {
+                // fallback: если submitter не поддерживается
+                var action = new FormData(form).get('action');
+                button = form.querySelector('button[value="' + action + '"]');
+            }
+            var originalText = button ? button.textContent : 'Начать олимпиаду';
+            if (button) {
+                button.textContent = '⏳ Загрузка олимпиады...';
+                button.disabled = true;
+            }
+
+            var formData = new FormData(form);
+            var action = formData.get('action') || 'practice';
+
+            fetch('/random/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                }
+            })
+            .then(function(response) {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                    return;
+                }
+                if (!response.ok) {
+                    return response.text().then(function(text) {
+                        throw new Error(text || 'Ошибка сервера (код ' + response.status + ')');
+                    });
+                }
+                return response.blob();
+            })
+            .then(function(blob) {
+                if (blob) {
+                    var url = window.URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'tasks.pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+                }
+                if (button) {
+                    button.textContent = originalText;
+                    button.disabled = false;
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка:', error);
+                alert('⚠️ Произошла ошибка при запуске олимпиады:\n' + error.message);
+                if (button) {
+                    button.textContent = originalText;
+                    button.disabled = false;
+                }
+            });
+        });
+        function startPrintStage() {
+            printStartTime = Date.now();
+            showPrintStage();
+            saveStateToStorage('printing', printStartTime);
+            startPrintTimer();
+        }
+
+        function showPrintStage() {
+            if (olympiadForm) olympiadForm.style.display = 'none';
+            if (instruction) instruction.style.display = 'none';
+            if (countdownDiv) countdownDiv.style.display = 'none';
+            if (printContainer) printContainer.style.display = 'block';
+            if (olympiadContainer) olympiadContainer.style.display = 'none';
+            if (congratulationsContainer) congratulationsContainer.style.display = 'none';
+            if (postOlympiadMarking) postOlympiadMarking.style.display = 'none';
+        }
+
+        function startPrintTimer() {
+            if (printInterval) clearInterval(printInterval);
+            printInterval = setInterval(updatePrintTimer, 1000);
+            updatePrintTimer();
+        }
+
+        function updatePrintTimer() {
+            if (!printTimer) return;
+            var elapsed = Math.floor((Date.now() - printStartTime) / 1000);
+            var remaining = 300 - elapsed;
+            if (remaining <= 0) {
+                remaining = 0;
+                clearInterval(printInterval);
+                if (printedButton) printedButton.click();
+            }
+            var minutes = Math.floor(remaining / 60);
+            var seconds = remaining % 60;
+            printTimer.textContent = minutes.toString().padStart(2, '0') + ':' + seconds.toString().padStart(2, '0');
+        }
+
+        printedButton.addEventListener('click', function() {
+            clearInterval(printInterval);
+            olympiadStartTime = Date.now();
+            showOlympiadStage();
+            saveStateToStorage('solving', olympiadStartTime);
+            startOlympiadTimer();
+        });
+
+        function showOlympiadStage() {
+            if (olympiadForm) olympiadForm.style.display = 'none';
+            if (instruction) instruction.style.display = 'none';
+            if (printContainer) printContainer.style.display = 'none';
+            if (countdownDiv) countdownDiv.style.display = 'none';
+            if (olympiadContainer) olympiadContainer.style.display = 'block';
+            if (congratulationsContainer) congratulationsContainer.style.display = 'none';
+            if (postOlympiadMarking) postOlympiadMarking.style.display = 'none';
+        }
+
+        function startOlympiadTimer() {
+            if (olympiadInterval) clearInterval(olympiadInterval);
+            olympiadInterval = setInterval(updateOlympiadTimer, 1000);
+            updateOlympiadTimer();
+        }
+
+        function updateOlympiadTimer() {
+            if (!olympiadTimer) return;
+            var elapsed = Math.floor((Date.now() - olympiadStartTime) / 1000);
+            var remaining = olympiadTotalSeconds - elapsed;
+            if (remaining <= 0) {
+                remaining = 0;
+                clearInterval(olympiadInterval);
+                finishOlympiad();
+            }
+            var hours = Math.floor(remaining / 3600);
+            var minutes = Math.floor((remaining % 3600) / 60);
+            var seconds = remaining % 60;
+            olympiadTimer.textContent = hours.toString().padStart(2, '0') + ':' + minutes.toString().padStart(2, '0') + ':' + seconds.toString().padStart(2, '0');
+        }
+
+        finishEarlyButton.addEventListener('click', function() {
+            if (confirm('Вы уверены, что хотите досрочно завершить олимпиаду?')) {
+                clearInterval(olympiadInterval);
+                finishOlympiad();
+            }
+        });
+
+    function finishOlympiad() {
+        console.log('finishOlympiad вызвана');
+        showCongratulations();
+        clearState();
+
+        // Очищаем сессию на сервере
+        fetch('/clear_olympiad_session/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        }).catch(function(e) { console.error('Ошибка очистки сессии:', e); });
+
+        // Загружаем список задач последней олимпиады
+        fetch('/last_olympiad_tasks/')
+            .then(function(response) {
+                if (!response.ok) throw new Error('Ошибка сети: ' + response.status);
+                return response.json();
+            })
+            .then(function(data) {
+                console.log('Получены задачи:', data);
+                if (data && data.length > 0) {
+                    var container = document.getElementById('post-olympiad-marking');
+                    if (container) {
+                        container.style.display = 'block';
+                        buildPostOlympiadTable(data);
+                    } else {
+                        console.error('Контейнер #post-olympiad-marking не найден');
+                    }
+                } else {
+                    console.warn('Нет задач для отображения');
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка загрузки списка задач:', error);
+            });
+    }
+
+        function showPostOlympiadMarking(tasks) {
+            if (!postOlympiadMarking) return;
+            postOlympiadMarking.style.display = 'block';
+            requestAnimationFrame(function() {
+                buildPostOlympiadTable(tasks);
+            });
+        }
+
+        function buildPostOlympiadTable(tasks) {
+            console.log('buildPostOlympiadTable вызвана с задачами:', tasks);
+            var container = document.getElementById('tasks-table-container');
+            if (!container) {
+                console.error('Контейнер #tasks-table-container не найден');
+                return;
+            }
+
+            var html = '<table border="1" cellpadding="5" style="border-collapse: collapse; margin: 0 auto;">';
+            html += '<tr><th>№</th>';
+            for (var i = 0; i < tasks.length; i++) {
+                html += '<th>' + (i+1) + '</th>';
+            }
+            html += '</tr>';
+            html += '<tr><td>Решено</td>';
+            for (var i = 0; i < tasks.length; i++) {
+                var task = tasks[i];
+                html += '<td><input type="checkbox" class="task-checkbox" data-collection="' + task.collection_id + '" data-number="' + task.number + '"></td>';
+            }
+            html += '</tr>';
+            html += '</table>';
+
+            container.innerHTML = html;
+            console.log('Таблица вставлена в DOM');
+
+            // Автосохранение при изменении чекбоксов
+            document.querySelectorAll('.task-checkbox').forEach(function(cb) {
+                cb.addEventListener('change', function() {
+                    var selected = [];
+                    document.querySelectorAll('.task-checkbox:checked').forEach(function(checked) {
+                        selected.push({
+                            collection_id: parseInt(checked.dataset.collection),
+                            number: parseInt(checked.dataset.number)
+                        });
+                    });
+                    console.log('Отмечены задачи:', selected);
+                    fetch('/save_solved/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                        },
+                        body: JSON.stringify(selected)
+                    })
+                    .then(function(response) {
+                        if (!response.ok) throw new Error('Ошибка сохранения');
+                        console.log('Сохранение успешно');
+                    })
+                    .catch(function(e) { console.error('Ошибка сохранения:', e); });
+                });
+            });
+        }
+
+        saveSolvedButton.addEventListener('click', function() {
+            var selected = [];
+            document.querySelectorAll('.task-checkbox:checked').forEach(function(cb) {
+                selected.push({
+                    collection_id: parseInt(cb.dataset.collection),
+                    number: parseInt(cb.dataset.number)
+                });
+            });
+            fetch('/save_solved/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify(selected)
+            })
+            .then(function(response) {
+                if (response.ok && postOlympiadMarking) {
+                    postOlympiadMarking.style.display = 'none';
+                }
+            });
+        });
+
+        skipButton.addEventListener('click', function() {
+            if (postOlympiadMarking) postOlympiadMarking.style.display = 'none';
+        });
+
+        function showCongratulations() {
+            var congrats = document.getElementById('congratulations-container');
+            if (congrats) congrats.style.display = 'block';
+        }
+
+        // Инициализация
+        loadStateFromStorage();
+    })();
+</script>
+
+<style>
+    .button {
+        background-color: var(--button-bg);
+        color: var(--button-text);
+        padding: 8px 16px;
+        text-decoration: none;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        margin: 5px;
+    }
+    .button:hover {
+        background-color: var(--button-hover);
+    }
+    #countdown-to-olympiad {
+        background-color: #e3f2fd;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+    }
+    #instruction {
+        background-color: #f9f9f9;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        margin-bottom: 20px;
+    }
+    #print-timer-container, #olympiad-timer-container, #congratulations-container, #post-olympiad-marking {
+        margin-top: 20px;
+        padding: 15px;
+        border-radius: 5px;
+    }
+    #print-timer-container {
+        background-color: #ffeb3b;
+    }
+    #olympiad-timer-container {
+        border: 2px solid #4caf50;
+    }
+    #congratulations-container {
+        border: 2px solid #ff9800;
+        text-align: center;
+    }
+    #post-olympiad-marking {
+        border: 2px solid #2196f3;
+        text-align: center;
+    }
+    table {
+        margin: 0 auto;
+    }
+    @media (prefers-color-scheme: dark) {
+        body:not([data-theme]) #countdown-to-olympiad {
+            background-color: #1e2a3a !important;
+        }
+        body:not([data-theme]) #instruction {
+            background-color: #2a2a3a !important;
+        }
+        body:not([data-theme]) #print-timer-container {
+            background-color: #4a4a20 !important;
+        }
+    }
+    body[data-theme="dark"] #countdown-to-olympiad {
+        background-color: #1e2a3a !important;
+    }
+    body[data-theme="dark"] #instruction {
+        background-color: #2a2a3a !important;
+    }
+    body[data-theme="dark"] #print-timer-container {
+        background-color: #4a4a20 !important;
+    }
+    /* Стили для блока активной олимпиады в тёмной теме */
+    @media (prefers-color-scheme: dark) {
+        body:not([data-theme]) #active-olympiad {
+            background-color: #1e2a3a !important;
+            border-color: #2a4a6a !important;
+            color: var(--text-color, #e0e0e0) !important;
+        }
+        body:not([data-theme]) #active-olympiad h2 {
+            color: var(--text-color, #e0e0e0) !important;
+        }
+        body:not([data-theme]) #active-olympiad p {
+            color: var(--text-secondary, #aaa) !important;
+        }
+    }
+    body[data-theme="dark"] #active-olympiad {
+        background-color: #1e2a3a !important;
+        border-color: #2a4a6a !important;
+        color: var(--text-color, #e0e0e0) !important;
+    }
+    body[data-theme="dark"] #active-olympiad h2 {
+        color: var(--text-color, #e0e0e0) !important;
+    }
+    body[data-theme="dark"] #active-olympiad p {
+        color: var(--text-secondary, #aaa) !important;
+    }
+    #active-olympiad a.button {
+        color: #ffffff !important;
+        text-decoration: none !important;
+        display: inline-block !important;
+        transition: transform 0.25s ease !important;
+    }
+    #active-olympiad a.button:hover {
+        color: #ffffff !important;
+        background-color: var(--button-hover, #0056b3) !important;
+        transform: scale(1.05) !important;
+    }
+</style>
+{% endblock %}

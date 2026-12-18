@@ -1,0 +1,74 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Загрузка файлов для задачи {{ task_number }} сборника "{{ collection.folder_name }}"</h1>
+
+{% if tex_exists or pdf_exists %}
+    <div style="background-color: #e7f3fe; border-left: 6px solid #2196F3; padding: 10px; margin-bottom: 20px;">
+        <strong>Уже загружены:</strong>
+        <ul>
+            {% if tex_exists %}<li>Файл условия (TeX) – <strong>загружен</strong></li>{% endif %}
+            {% if pdf_exists %}<li>Файл условия (PDF) – <strong>загружен</strong></li>{% endif %}
+        </ul>
+        <p style="font-size: 0.9em;">При повторной загрузке старый файл будет заменён.</p>
+    </div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" id="upload-form">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Условие задачи</legend>
+        <p>
+            <label for="problem_tex">LaTeX файл (.tex):</label>
+            <input type="file" name="problem_tex" accept=".tex" id="problem_tex">
+            {% if tex_exists %}
+                <span style="color: #ff9800;">⚠️ Файл уже существует. При загрузке новый заменит старый.</span>
+            {% endif %}
+        </p>
+        <p>
+            <label for="problem_pdf">PDF файл (.pdf):</label>
+            <input type="file" name="problem_pdf" accept=".pdf" id="problem_pdf">
+            {% if pdf_exists %}
+                <span style="color: #ff9800;">⚠️ Файл уже существует. При загрузке новый заменит старый.</span>
+            {% endif %}
+        </p>
+    </fieldset>
+
+    <fieldset>
+        <legend>Темы задачи (можно выбрать несколько)</legend>
+        {% for topic in all_topics %}
+            <label>
+                <input type="checkbox" name="topics" value="{{ topic.id }}"
+                       {% if topic.id in current_topics %}checked{% endif %}>
+                {{ topic.name }}
+            </label><br>
+        {% empty %}
+            <p>Нет созданных тем. <a href="/admin/{{ subject_slug }}/{{ subject_slug }}/topic/">Создайте темы</a> сначала.</p>
+        {% endfor %}
+    </fieldset>
+
+    <button type="submit" class="button" id="submit-btn">Загрузить</button>
+</form>
+
+<p><a href="{% url 'collection_detail' subject_slug=subject_slug pk=collection.id %}">Вернуться к сборнику</a></p>
+
+<script>
+    document.getElementById('upload-form').addEventListener('submit', function(e) {
+        const texInput = document.getElementById('problem_tex');
+        const pdfInput = document.getElementById('problem_pdf');
+        let message = '';
+        {% if tex_exists %}
+            if (texInput.files.length > 0) {
+                message += 'TeX-файл уже существует. Замена удалит старый файл. ';
+            }
+        {% endif %}
+        {% if pdf_exists %}
+            if (pdfInput.files.length > 0) {
+                message += 'PDF-файл уже существует. Замена удалит старый файл. ';
+            }
+        {% endif %}
+        if (message !== '') {
+            return confirm(message + 'Продолжить?');
+        }
+    });
+</script>
+{% endblock %}

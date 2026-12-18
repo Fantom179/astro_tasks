@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    .main-text {
+        font-size: 1.1em;
+        line-height: 1.6;
+    }
+    .main-text a {
+        color: var(--button-bg);
+        text-decoration: underline;
+    }
+    .greeting {
+        font-size: 1.2em;
+        font-weight: bold;
+        margin-top: 30px;
+    }
+    .subjects-container {
+        display: flex;
+        justify-content: center;
+        gap: 30px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+    }
+    .subject-btn {
+        border: none;
+        padding: 20px 40px;
+        font-size: 1.2em;
+        border-radius: 10px;
+        cursor: pointer;
+        width: 200px;
+        color: #ffffff;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .subject-btn:hover {
+        transform: scale(1.03);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .exit-btn {
+        background-color: #dc3545;
+        color: white;
+        border: none;
+        padding: 8px 20px;
+        font-size: 0.95em;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    .exit-btn:hover {
+        background-color: #c82333;
+    }
+    .current-subject-info {
+        margin: 20px 0;
+        font-size: 1.1em;
+    }
+    .subject-selection-title {
+        margin-top: 40px;
+    }
+</style>
+
+<h1 class="page-title">Главная</h1>
+
+<p class="main-text">
+    Добро пожаловать на сайт для подготовки к олимпиадам по различным предметам!
+    <br>
+    Здесь вы можете составить собственную олимпиаду из задач прошлых лет по вашим критериям, а также посоревноваться с другими людьми в решении задач.
+</p>
+
+<p class="greeting">Приятного пользования!</p>
+
+{% if request.session.current_subject_id %}
+    <!-- Если предмет выбран -->
+    <div class="current-subject-info">
+        <form method="post" action="{% url 'exit_subject' %}">
+            {% csrf_token %}
+            <button type="submit" class="exit-btn">Выйти из предмета: {{ request.session.current_subject_name }}</button>
+        </form>
+    </div>
+{% else %}
+    <!-- Если предмет не выбран -->
+    <h2 class="subject-selection-title">Выберите предмет</h2>
+    <div class="subjects-container">
+        {% for subject in subjects %}
+            <form method="post" action="{% url 'choose_subject' %}">
+                {% csrf_token %}
+                <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                <button type="submit" class="subject-btn" data-color="{{ subject.color }}">
+                    {{ subject.name }}
+                </button>
+            </form>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.subject-btn').forEach(function(btn) {
+            var color = btn.getAttribute('data-color');
+            if (color) {
+                btn.style.backgroundColor = color;
+            }
+        });
+    });
+</script>
+{% endblock %}

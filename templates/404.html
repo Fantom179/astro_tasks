@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div style="text-align: center; padding: 60px 20px;">
+    <h1 style="font-size: 6em; margin: 0; color: var(--button-bg);">404</h1>
+    <h2 style="font-weight: normal; margin: 20px 0;">Страница не найдена</h2>
+    <div style="margin: 20px auto; max-width: 300px;">
+        <img src="{% static 'images/ezhik.jpg' %}" alt="Ёжик" style="width: 100%; height: auto; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
+    </div>
+    <p style="font-size: 1.2em; color: var(--text-secondary);">
+        Извините, запрашиваемая страница не существует или была перемещена.
+    </p>
+    <p style="margin-top: 30px;">
+        <a href="{% url 'index' %}" class="button" style="background-color: var(--button-bg); color: #fff; padding: 10px 30px; border-radius: 25px; text-decoration: none;">
+            Вернуться на главную
+        </a>
+    </p>
+</div>
+{% endblock %}

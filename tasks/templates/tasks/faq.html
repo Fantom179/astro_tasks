@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">FAQ</h1>
+
+<style>
+    .faq-item {
+        margin-bottom: 15px;
+        border-bottom: 1px solid var(--border-color, #ddd);
+        padding-bottom: 10px;
+    }
+    .faq-question {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        font-weight: bold;
+        padding: 8px 0;
+        user-select: none;
+        color: var(--text-color);
+        transition: color 0.2s;
+    }
+    .faq-question:hover {
+        color: var(--button-bg, #007bff);
+    }
+    .faq-question .arrow {
+        font-size: 0.8em;
+        transition: transform 0.3s ease;
+    }
+    .faq-item.open .faq-question .arrow {
+        transform: rotate(180deg);
+    }
+    .faq-answer {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.4s ease, padding 0.3s ease, opacity 0.3s ease;
+        opacity: 0;
+        padding: 0 10px;
+    }
+    .faq-item.open .faq-answer {
+        max-height: 500px;
+        opacity: 1;
+        padding: 10px 10px 0 10px;
+    }
+    .faq-answer p {
+        margin: 0 0 10px 0;
+        line-height: 1.6;
+    }
+    .faq-answer a {
+        color: var(--button-bg, #007bff);
+        text-decoration: underline;
+    }
+    .faq-answer a:hover {
+        color: var(--button-hover, #0056b3);
+    }
+</style>
+
+<div class="faq-list">
+    <div class="faq-item">
+        <div class="faq-question">
+            <span>Какие есть рекомендации перед олимпиадой?</span>
+            <span class="arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+            <p>Пожалуйста, освободите своё рабочее место, проверьте на наличие нужных предметов: чёрные гелевые ручки; линейка; транспортир; калькулятор; небольшой перекус; вода и другие вещи, разрешённые на олимпиаде.</p>
+            <p>Также освободитесь, по возможности, от любых отвлекающих факторов: телефон, лишние открытые приложения и вкладки в браузере.</p>
+            <p>Рекомендуется также поставить полноэкранный режим для того, чтобы олимпиада была ключевым объектом на экране.</p>
+        </div>
+    </div>
+    <div class="faq-item">
+        <div class="faq-question">
+            <span>Какие посоветуете полезные материалы?</span>
+            <span class="arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+            <p><a href="https://motovskikh.ru/workshop/ybmex7fe/" target="_blank">Как хорошо вы знаете зимние звёзды</a>?</p>
+            <p><a href="https://motovskikh.ru/workshop/zqalrype/" target="_blank">Как хорошо вы знаете летние звезды</a>?</p>
+            <p><a href="https://motovskikh.ru/workshop/ktjvhb3m/" target="_blank">Как хорошо вы знаете осенние звезды</a>?</p>
+            <p><a href="https://motovskikh.ru/workshop/k3xdqgd1/" target="_blank">Как хорошо вы знаете весенние звезды</a>?</p>
+            <p><a href="https://motovskikh.ru/workshop/71qdiwyu/" target="_blank">Как хорошо вы знаете звезды северного полушария</a>?</p>
+            <p><a href="https://motovskikh.ru/workshop/vtg6jty4/" target="_blank">Как хорошо вы знаете устройство телескопов</a>?</p>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const items = document.querySelectorAll('.faq-item');
+        items.forEach(item => {
+            const question = item.querySelector('.faq-question');
+            const answer = item.querySelector('.faq-answer');
+            item.classList.remove('open');
+
+            question.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') return;
+
+                // Закрываем все остальные (аккордеон)
+                items.forEach(other => {
+                    if (other !== item) {
+                        other.classList.remove('open');
+                        const otherAnswer = other.querySelector('.faq-answer');
+                        otherAnswer.style.maxHeight = '0';
+                    }
+                });
+
+                // Переключаем текущий
+                item.classList.toggle('open');
+
+                if (item.classList.contains('open')) {
+                    const height = answer.scrollHeight + 20;
+                    answer.style.maxHeight = height + 'px';
+                } else {
+                    answer.style.maxHeight = '0';
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

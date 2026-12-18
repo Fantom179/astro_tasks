@@ -1,0 +1,132 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        .upload-form { margin-bottom: 20px; }
+        .file-list { width: 100%; border-collapse: collapse; }
+        .file-list th, .file-list td { padding: 8px; border: 1px solid #ddd; text-align: left; }
+        .file-list th { background: #f2f2f2; }
+        .delete-btn { background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+        .delete-btn:hover { background: #c82333; }
+        .messages { margin-bottom: 15px; }
+
+        /* Стили для кастомного сайдбара, чтобы он выглядел как стандартный */
+        .custom-sidebar {
+            flex: 0 0 275px;
+            border-right: 1px solid var(--hairline-color, #e8e8e8);
+            background-color: var(--body-bg, #fff);
+            padding: 20px 10px;
+            min-height: 500px;
+        }
+        .custom-sidebar h2 {
+            font-size: 1.1em;
+            margin: 0 0 15px 0;
+            color: var(--body-quiet-color, #666);
+        }
+        .custom-sidebar ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .custom-sidebar li {
+            margin-bottom: 5px;
+        }
+        .custom-sidebar a {
+            display: block;
+            padding: 6px 10px;
+            border-radius: 4px;
+            text-decoration: none;
+            color: var(--link-fg, #417893);
+        }
+        .custom-sidebar a:hover {
+            background-color: var(--selected-bg, #e4e4e4);
+        }
+        .custom-sidebar .selected {
+            background-color: var(--selected-bg, #e4e4e4);
+            font-weight: bold;
+        }
+        .main-content {
+            flex: 1;
+            padding: 20px;
+        }
+        .page-wrapper {
+            display: flex;
+            align-items: flex-start;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <!-- Кастомный сайдбар -->
+    <div class="custom-sidebar">
+        <h2>Навигация</h2>
+        <ul>
+            <li><a href="/admin/{{ subject_slug }}/{{ subject_slug }}/collection/" {% if request.path == '/admin/'|add:subject_slug|add:'/'|add:subject_slug|add:'/collection/' %}class="selected"{% endif %}>Сборники</a></li>
+            <li><a href="/manage_images/{{ subject_slug }}/" class="selected">Изображения</a></li>
+            <li><a href="/admin/{{ subject_slug }}/{{ subject_slug }}/topic/" {% if request.path == '/admin/'|add:subject_slug|add:'/'|add:subject_slug|add:'/topic/' %}class="selected"{% endif %}>Темы</a></li>
+        </ul>
+    </div>
+
+    <!-- Основной контент -->
+    <div class="main-content">
+        <h1>Управление изображениями</h1>
+        <p>Папка: <code>subject/{{ subject_slug }}/media/images/</code></p>
+
+        {% if messages %}
+            <ul class="messagelist">
+                {% for message in messages %}
+                    <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <div class="upload-form">
+            <h2>Загрузить новые изображения</h2>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <p>
+                    <input type="file" name="image_files" accept="image/*,application/pdf" multiple required>
+                    (можно выбрать несколько файлов)
+                </p>
+                <button type="submit" class="button">Загрузить</button>
+            </form>
+        </div>
+
+        <h2>Существующие файлы ({{ files|length }})</h2>
+        {% if files %}
+            <table class="file-list">
+                <thead>
+                    <tr>
+                        <th>Имя файла</th>
+                        <th>Размер (КБ)</th>
+                        <th>Дата изменения</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for file in files %}
+                        <tr>
+                            <td>{{ file.name }}</td>
+                            <td>{{ file.size|filesizeformat }}</td>
+                            <td>{{ file.modified|date:"d.m.Y H:i" }}</td>
+                            <td>
+                                <form method="post" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="delete" value="{{ file.name }}">
+                                    <button type="submit" class="delete-btn" onclick="return confirm('Удалить файл «{{ file.name }}»?')">Удалить</button>
+                                </form>
+                                <a href="{% url 'download_image' subject_slug=subject_slug filename=file.name %}" target="_blank">Просмотр</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p>Нет загруженных изображений.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

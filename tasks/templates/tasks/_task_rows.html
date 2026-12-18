@@ -1,0 +1,25 @@
+{% for task in tasks %}
+    <tr>
+        <td>{{ task.collection_name }}</td>
+        <td>{{ task.task_number }}</td>
+        <td>
+            {% for topic in task.topics %}
+                {{ topic.name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+        </td>
+        <td>
+            {% if task.problem_tex_url %}
+                <a href="{{ task.problem_tex_url }}" download>Скачать TeX</a>
+            {% else %}
+                —
+            {% endif %}
+        </td>
+        <td>
+            {% if task.problem_pdf_url %}
+                <a href="{{ task.problem_pdf_url }}" download>Скачать PDF</a>
+            {% else %}
+                —
+            {% endif %}
+        </td>
+    </tr>
+{% endfor %}

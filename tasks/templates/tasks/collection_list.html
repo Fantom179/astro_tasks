@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+<h1>Список сборников</h1>
+
+<div style="margin-bottom: 20px;">
+    <a href="{% url 'collection_create' %}" class="button">Создать новый сборник</a>
+</div>
+
+{% if collections %}
+    <table id="result_list" style="width:100%; border-collapse: collapse;">
+        <thead>
+            <tr>
+                <th>Название сборника</th>
+                <th>Олимпиада</th>
+                <th>Этап</th>
+                <th>Тип</th>
+                <th>Год</th>
+                <th>Класс</th>
+                <th>Количество задач</th>
+                <th>Дата создания</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for collection in collections %}
+                <tr class="{% cycle 'row1' 'row2' %}">
+                    <td><a href="{% url 'collection_detail' collection.pk %}">{{ collection.folder_name }}</a></td>
+                    <td>{{ collection.get_olympiad_display }}</td>
+                    <td>{{ collection.get_stage_display }}</td>
+                    <td>{{ collection.get_type_display }}</td>
+                    <td>{{ collection.year }}</td>
+                    <td>{{ collection.grade }}</td>
+                    <td>{{ collection.task_count }}</td>
+                    <td>{{ collection.created_at|date:"d.m.Y H:i" }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p>Сборников пока нет. <a href="{% url 'collection_create' %}">Создайте первый сборник</a>.</p>
+{% endif %}
+{% endblock %}

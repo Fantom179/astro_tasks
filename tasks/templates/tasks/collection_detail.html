@@ -1,0 +1,86 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/changelists.css' %}">
+    <style>
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 8px; text-align: left; border: 1px solid #ddd; }
+        th { background-color: #f2f2f2; }
+        .button {
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 12px;
+            margin: 2px;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+        .button.danger { background-color: #f44336; }
+        .button:hover { opacity: 0.8; }
+        .delete-form { display: inline; }
+    </style>
+{% endblock %}
+
+{% block content %}
+<h1>Сборник: {{ collection.folder_name }}</h1>
+<p>Олимпиада: {{ collection.get_olympiad_display }} | Этап: {{ collection.get_stage_display }} | Тип: {{ collection.get_type_display }} | Год: {{ collection.year }} | Класс: {{ collection.grade }}</p>
+<p>Количество задач: {{ collection.task_count }}</p>
+
+<h2>Задачи</h2>
+<table>
+    <thead>
+        <tr>
+            <th>№</th>
+            <th>Темы</th>
+            <th>Условие (TeX)</th>
+            <th>Условие (PDF)</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for task in tasks_info %}
+        <tr>
+            <td>{{ task.number }}</td>
+            <td>
+                {% if task.topics %}
+                    {% for topic in task.topics %}
+                        {{ topic.name }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                {% else %}
+                    —
+                {% endif %}
+            </td>
+            <td>
+                {% if task.problem_tex %}✓{% else %}—{% endif %}
+            </td>
+            <td>
+                {% if task.problem_pdf %}✓{% else %}—{% endif %}
+            </td>
+            <td>
+                <a href="{% url 'upload_task' subject_slug=subject_slug collection_id=collection.pk task_number=task.number %}" class="button">Загрузить файлы / темы</a>
+                {% if task.problem_tex %}
+                    <form method="post" action="{% url 'delete_task_file' subject_slug=subject_slug collection_id=collection.pk task_number=task.number file_type='tex' %}" class="delete-form">
+                        {% csrf_token %}
+                        <button type="submit" class="button danger">Удалить TeX</button>
+                    </form>
+                {% endif %}
+                {% if task.problem_pdf %}
+                    <form method="post" action="{% url 'delete_task_file' subject_slug=subject_slug collection_id=collection.pk task_number=task.number file_type='pdf' %}" class="delete-form">
+                        {% csrf_token %}
+                        <button type="submit" class="button danger">Удалить PDF</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<p><a href="/admin/{{ subject_slug }}/{{ subject_slug }}/collection/">К списку сборников</a></p>
+{% endblock %}

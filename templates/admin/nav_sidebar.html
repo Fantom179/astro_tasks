@@ -1,0 +1,45 @@
+{% load i18n static %}
+
+{% if subject_slug %}
+    <!-- Кастомная навигация для предметных админок -->
+    <div id="nav-sidebar" class="nav-sidebar">
+        <div class="module">
+            <h2>Навигация</h2>
+            <ul>
+                <li>
+                    <a href="/admin/{{ subject_slug }}/{{ subject_slug }}/collection/"{% if request.path == '/admin/'|add:subject_slug|add:'/'|add:subject_slug|add:'/collection/' %} class="selected"{% endif %}>
+                        Сборники
+                    </a>
+                </li>
+                <li>
+                    <a href="/manage_images/{{ subject_slug }}/"{% if request.path == '/manage_images/'|add:subject_slug|add:'/' %} class="selected"{% endif %}>
+                        Изображения
+                    </a>
+                </li>
+                <li>
+                    <a href="/admin/{{ subject_slug }}/{{ subject_slug }}/topic/"{% if request.path == '/admin/'|add:subject_slug|add:'/'|add:subject_slug|add:'/topic/' %} class="selected"{% endif %}>
+                        Темы
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+{% else %}
+    <!-- Стандартная навигация Django (для остальных админок) -->
+    <div id="nav-sidebar" class="nav-sidebar">
+        <div class="module">
+            <h2>{% translate "Models" %}</h2>
+            <ul>
+                {% for app in app_list %}
+                    {% for model in app.models %}
+                        <li>
+                            <a href="{{ model.admin_url }}"{% if model.admin_url in request.path %} class="selected"{% endif %}>
+                                {{ model.name }}
+                            </a>
+                        </li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+{% endif %}

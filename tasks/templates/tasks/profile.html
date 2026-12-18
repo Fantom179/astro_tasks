@@ -1,0 +1,821 @@
+{% extends "base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block content %}
+<style>
+    .profile-layout {
+        display: flex;
+        min-height: 500px;
+        margin-top: 20px;
+        gap: 0;
+    }
+    .profile-sidebar {
+        width: 220px;
+        border-right: 1px solid var(--border-color, #ddd);
+        padding: 15px;
+        flex-shrink: 0;
+    }
+    .profile-sidebar h3 {
+        margin-top: 0;
+        margin-bottom: 16px;
+    }
+    .profile-sidebar ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    .profile-sidebar li {
+        margin-bottom: 8px;
+    }
+    .profile-sidebar li a {
+        display: block;
+        padding: 8px 12px;
+        border-radius: 6px;
+        text-decoration: none;
+        color: var(--text-color);
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .profile-sidebar li a.active {
+        background-color: var(--button-bg, #007bff);
+        color: #ffffff;
+    }
+    .profile-sidebar li a:not(.active):hover {
+        background-color: var(--hover-bg, rgba(0,0,0,0.05));
+    }
+    .profile-content {
+        flex: 1;
+        padding: 20px 20px 20px 30px;
+        min-width: 0;
+    }
+    .profile-content h2 {
+        margin-top: 0;
+    }
+    .profile-avatar-wrap {
+        display: flex;
+        gap: 30px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .profile-avatar {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        border: 2px solid var(--border-color, #ccc);
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+    .profile-avatar-placeholder {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        background: var(--border-color, #ccc);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 50px;
+        color: #ffffff;
+        text-transform: uppercase;
+        flex-shrink: 0;
+    }
+    .profile-info {
+        flex: 1;
+        min-width: 200px;
+    }
+    .profile-info p {
+        margin: 6px 0;
+    }
+    .profile-info h3 {
+        margin-top: 0;
+        margin-bottom: 12px;
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 20px;
+        margin-top: 10px;
+    }
+    .stat-card {
+        padding: 20px 16px;
+        border: 1px solid var(--border-color, #ddd);
+        border-radius: 8px;
+        text-align: center;
+        background: var(--bg-color);
+    }
+    .stat-card .stat-number {
+        font-size: 2.2em;
+        font-weight: bold;
+        line-height: 1.2;
+        color: var(--text-color);
+    }
+    .stat-card .stat-label {
+        color: var(--text-secondary, #666);
+        font-size: 0.9em;
+        margin-top: 4px;
+    }
+    .visibility-box {
+        margin-top: 30px;
+        padding: 16px 20px;
+        border: 1px solid var(--border-color, #ddd);
+        border-radius: 8px;
+        background: var(--bg-color);
+    }
+    .visibility-box h3 {
+        margin-top: 0;
+    }
+    .divider {
+        margin: 30px 0;
+        border: none;
+        border-top: 1px solid var(--border-color, #ddd);
+    }
+    .messages-list {
+        margin-bottom: 20px;
+    }
+    .messages-list .msg {
+        padding: 10px 16px;
+        border-radius: 4px;
+        margin-bottom: 8px;
+    }
+    .messages-list .msg.success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+    .messages-list .msg.error {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    .user-table-wrap {
+        overflow-x: auto;
+        margin-top: 20px;
+    }
+    .user-table-wrap table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9em;
+        color: var(--text-color);
+    }
+    .user-table-wrap table th,
+    .user-table-wrap table td {
+        padding: 8px 12px;
+        border: 1px solid var(--border-color, #ddd);
+        text-align: left;
+    }
+    .user-table-wrap table th {
+        background-color: var(--table-header-bg, #f2f2f2);
+        font-weight: 600;
+        color: var(--text-color);
+    }
+    .user-table-wrap table tr:nth-child(even) {
+        background-color: var(--table-row-even, #f9f9f9);
+    }
+    .user-table-wrap table tr:hover {
+        background-color: var(--table-row-hover, #f0f0f0);
+    }
+
+    .day-block {
+        border: 1px solid var(--border-color, #ccc);
+        padding: 10px;
+        margin-bottom: 15px;
+        border-radius: 6px;
+    }
+    .day-header {
+        display: flex;
+        align-items: center;
+    }
+    .day-header label {
+        margin-left: 8px;
+        font-weight: bold;
+    }
+    .day-toggle {
+        cursor: pointer;
+        margin-left: auto;
+        transition: transform 0.2s;
+        font-size: 1em;
+        user-select: none;
+    }
+    .day-block.open .day-toggle {
+        transform: rotate(180deg);
+    }
+    .day-settings {
+        margin-left: 20px;
+        margin-top: 10px;
+        display: none;
+    }
+    .day-block.open .day-settings {
+        display: block;
+    }
+    .checkbox-group label {
+        display: block;
+    }
+    .topic-group {
+        margin-bottom: 5px;
+    }
+    .topic-group .children {
+        margin-left: 20px;
+        display: none;
+    }
+    .topic-group.open .children {
+        display: block;
+    }
+    .topic-header {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+    }
+    .toggle-icon {
+        transition: transform 0.2s;
+        font-size: 0.9em;
+        user-select: none;
+        margin-left: auto;
+    }
+    .topic-group.open .toggle-icon {
+        transform: rotate(180deg);
+    }
+    .expand-collapse-buttons {
+        margin-top: 8px;
+        display: flex;
+        gap: 8px;
+    }
+    .expand-collapse-buttons button {
+        padding: 2px 10px;
+        background-color: var(--button-bg, #007bff);
+        color: #ffffff;
+        border: none;
+        border-radius: 12px;
+        font-size: 0.7em;
+        cursor: pointer;
+    }
+    .expand-collapse-buttons button:hover {
+        opacity: 0.8;
+    }
+    .solved-table-wrap {
+        overflow-x: auto;
+        margin-top: 15px;
+    }
+    .solved-table-wrap table {
+        border-collapse: collapse;
+        min-width: 300px;
+    }
+    .solved-table-wrap table th,
+    .solved-table-wrap table td {
+        border: 1px solid var(--border-color, #ddd);
+        padding: 5px 8px;
+        text-align: center;
+    }
+    .solved-table-wrap table th {
+        background-color: var(--table-header-bg, #f2f2f2);
+    }
+    .solved-toggle-wrap {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+    }
+    .solved-toggle-wrap strong {
+        margin-right: 10px;
+    }
+    .solved-container {
+        display: none;
+        margin-top: 15px;
+    }
+    .solved-container.visible {
+        display: block;
+    }
+    .solved-note {
+        margin-bottom: 10px;
+        font-style: italic;
+    }
+
+    /* === Кнопки действий в профиле (как на главной) === */
+    .profile-actions {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 15px;
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-color, #ddd);
+    }
+    .profile-actions .left-group {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+    .profile-actions .right-group {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .button,
+    a.button {
+        padding: 8px 20px;
+        font-size: 0.95em;
+        border-radius: 20px;
+        background-color: var(--button-bg, #007bff);
+        color: #ffffff;
+        border: none;
+        transition: background-color 0.2s, transform 0.2s;
+        text-decoration: none;
+        display: inline-block;
+        cursor: pointer;
+        line-height: 1.5;
+    }
+    .button:hover,
+    a.button:hover {
+        background-color: var(--button-hover, #0056b3);
+        transform: scale(1.05);
+    }
+    .button-danger {
+        background-color: #dc3545;
+    }
+    .button-danger:hover {
+        background-color: #c82333;
+    }
+    .button-secondary {
+        background-color: #6c757d;
+    }
+    .button-secondary:hover {
+        background-color: #5a6268;
+    }
+
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.6);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+    }
+    .modal-overlay.active {
+        display: flex;
+    }
+    .modal-content {
+        background: var(--main-bg);
+        color: var(--text-color);
+        padding: 30px;
+        border-radius: 10px;
+        text-align: center;
+        max-width: 400px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        margin: 20px;
+    }
+    .modal-content h3 {
+        margin-top: 0;
+    }
+    .modal-content p {
+        margin-bottom: 20px;
+    }
+    .modal-content .btn-group {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+    }
+
+    @media (max-width: 768px) {
+        .profile-layout {
+            flex-direction: column;
+        }
+        .profile-sidebar {
+            width: 100%;
+            border-right: none;
+            border-bottom: 1px solid var(--border-color, #ddd);
+            padding-bottom: 16px;
+        }
+        .profile-sidebar ul {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .profile-sidebar li {
+            margin-bottom: 0;
+        }
+        .profile-sidebar li a {
+            padding: 6px 14px;
+            font-size: 0.9em;
+        }
+        .profile-content {
+            padding: 16px 0 0 0;
+        }
+        .profile-avatar-wrap {
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .profile-info {
+            text-align: center;
+        }
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .stat-card {
+            padding: 14px 10px;
+        }
+        .stat-card .stat-number {
+            font-size: 1.8em;
+        }
+        .day-settings {
+            margin-left: 10px;
+        }
+        .checkbox-group label {
+            display: inline-block;
+            margin-right: 10px;
+        }
+        .solved-table-wrap table {
+            font-size: 0.85em;
+        }
+        .user-table-wrap table {
+            font-size: 0.8em;
+        }
+        .user-table-wrap table th,
+        .user-table-wrap table td {
+            padding: 6px 8px;
+        }
+        .profile-actions {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .profile-actions .left-group,
+        .profile-actions .right-group {
+            justify-content: center;
+        }
+    }
+    @media (max-width: 480px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+        .profile-sidebar ul {
+            flex-direction: column;
+            gap: 4px;
+        }
+        .profile-sidebar li a {
+            padding: 8px 14px;
+            font-size: 1em;
+        }
+        .modal-content {
+            margin: 10px;
+            padding: 20px;
+        }
+    }
+</style>
+
+<div class="profile-layout">
+    <aside class="profile-sidebar">
+        <h3>Профиль</h3>
+        <ul>
+            <li><a href="?tab=main" class="{% if tab == 'main' %}active{% endif %}">👤 Мой профиль</a></li>
+            <li><a href="?tab=achievements" class="{% if tab == 'achievements' %}active{% endif %}">🏆 Мои достижения</a></li>
+            {% if subject_slug %}
+                <li><a href="?tab=olympiad" class="{% if tab == 'olympiad' %}active{% endif %}">📅 Настройки олимпиады</a></li>
+            {% endif %}
+        </ul>
+    </aside>
+
+    <main class="profile-content">
+        {% if messages %}
+            <div class="messages-list">
+                {% for message in messages %}
+                    <div class="msg {% if message.tags == 'success' %}success{% else %}error{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Вкладка "Мой профиль" -->
+        {% if tab == 'main' %}
+            <h2>Мой профиль</h2>
+            <div class="profile-avatar-wrap">
+                <div>
+                    {% if profile.avatar and profile.avatar.url %}
+                        <img src="{{ profile.avatar.url }}" alt="Аватар" class="profile-avatar">
+                    {% else %}
+                        <div class="profile-avatar-placeholder">
+                            {{ user.first_name|slice:":1"|default:user.username|slice:":1"|upper }}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="profile-info">
+                    <h3>
+                        {{ user.get_full_name|default:user.username }}
+                        <a href="?tab=settings" style="font-size: 0.8em; text-decoration: none; margin-left: 10px; color: var(--text-secondary);" title="Настройки профиля">⚙️</a>
+                    </h3>
+                    <p><strong>Город:</strong> {{ profile.city|default:"Не указан" }}</p>
+                    <p><strong>Любимый предмет:</strong> {{ profile.favorite_subject|default:"Не указан" }}</p>
+                    <p><strong>Показывать мою статистику другим:</strong> {% if profile.show_stats %}Да{% else %}Нет{% endif %}</p>
+                    <p><strong>Учитель:</strong> {% if profile.is_teacher %}Да{% else %}Нет{% endif %}</p>
+                    <p><strong>Школа:</strong> {{ profile.school|default:"Не указана" }}</p>
+                    <p><strong>Класс:</strong> {{ profile.grade|default:"Не указан" }}</p>
+                    <p><strong>Зарегистрирован:</strong> {{ user.date_joined|date:"d.m.Y H:i" }}</p>
+                    <p><strong>Последний вход:</strong> {{ user.last_login|date:"d.m.Y H:i" }}</p>
+                </div>
+            </div>
+            <div class="profile-actions">
+                <div class="left-group">
+                    <form method="post" action="{% url 'logout' %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="button">Выйти из профиля</button>
+                    </form>
+
+                    {% if admin_url %}
+                        <a href="{{ admin_url }}" class="button">Админка</a>
+                    {% endif %}
+                </div>
+
+                <div class="right-group">
+                    <button id="delete-account-btn" class="button button-danger">Удалить аккаунт</button>
+                </div>
+            </div>
+
+            
+        <!-- Вкладка "Настройки профиля" -->
+        {% elif tab == 'settings' %}
+            <h2>Настройки профиля</h2>
+            <form method="post" enctype="multipart/form-data" action="{% url 'profile' %}?tab=settings" id="profile-settings-form">
+                {% csrf_token %}
+                <input type="hidden" name="update_profile" value="1">
+                {{ form.as_p }}
+                <div style="display:flex; align-items:center; gap:15px; margin-top:10px;">
+                    <span id="settings-save-indicator" style="font-size:0.9em; color:var(--text-secondary,#666);"></span>
+                </div>
+            </form>
+            <hr class="divider">
+            <div>
+                <h3>Изменить пароль</h3>
+                <p><a href="{% url 'profile_settings' %}" class="button">Перейти к смене пароля</a></p>
+            </div>
+
+            <script>
+                (function() {
+                    var form = document.getElementById('profile-settings-form');
+                    if (!form) return;
+                    var indicator = document.getElementById('settings-save-indicator');
+                    var saveTimeout = null;
+
+                    function autoSave() {
+                        indicator.textContent = '⏳ Сохранение...';
+                        var formData = new FormData(form);
+                        formData.append('update_profile', '1');
+
+                        fetch(form.action || window.location.href, {
+                            method: 'POST',
+                            body: formData,
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                            }
+                        })
+                        .then(function(response) {
+                            if (response.ok) {
+                                return response.json();
+                            } else {
+                                return response.json().then(function(data) {
+                                    throw new Error(data.errors ? JSON.stringify(data.errors) : 'Ошибка сервера');
+                                });
+                            }
+                        })
+                        .then(function(data) {
+                            if (data.status === 'ok') {
+                                indicator.textContent = '✅ Сохранено';
+                                setTimeout(function() { indicator.textContent = ''; }, 3000);
+                            } else {
+                                indicator.textContent = '❌ Ошибка: ' + (data.errors ? JSON.stringify(data.errors) : 'неизвестная');
+                            }
+                        })
+                        .catch(function(error) {
+                            indicator.textContent = '❌ Ошибка: ' + error.message;
+                        });
+                    }
+
+                    function onFieldChange() {
+                        if (saveTimeout) clearTimeout(saveTimeout);
+                        saveTimeout = setTimeout(autoSave, 1000);
+                    }
+
+                    var fields = form.querySelectorAll('input, select, textarea');
+                    fields.forEach(function(field) {
+                        if (field.type === 'hidden') return;
+                        field.addEventListener('change', onFieldChange);
+                        if (field.type === 'text' || field.type === 'email' || field.type === 'password' || field.tagName === 'TEXTAREA') {
+                            field.addEventListener('input', onFieldChange);
+                        }
+                    });
+
+                    var fileInput = form.querySelector('input[type="file"]');
+                    if (fileInput) {
+                        fileInput.addEventListener('change', onFieldChange);
+                    }
+                })();
+            </script>
+
+        <!-- Вкладка "Мои достижения" -->
+        {% elif tab == 'achievements' %}
+            <h2>Мои достижения</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number">{{ total_solved }}</div>
+                    <div class="stat-label">Решено задач (всего)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ weekly_solved }}</div>
+                    <div class="stat-label">Решено за неделю</div>
+                </div>
+                {% if can_add_collections %}
+                    <div class="stat-card">
+                        <div class="stat-number">{{ total_added_collections|default:"0" }}</div>
+                        <div class="stat-label">Сборников добавлено (всего)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">{{ weekly_added_collections|default:"0" }}</div>
+                        <div class="stat-label">Сборников за неделю</div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="visibility-box">
+                <h3>Видимость статистики</h3>
+                <p>Сейчас ваша статистика <strong>{% if profile.show_stats %}видна{% else %}скрыта{% endif %}</strong> другим пользователям.</p>
+                <p><small>Вы можете изменить это в настройках профиля.</small></p>
+            </div>
+
+            <h3 style="margin-top:40px;">Рейтинг пользователей</h3>
+            <div class="user-table-wrap">
+                <table id="rating-table">
+                    <thead>
+                        <tr>
+                            <th data-sort="string" data-order="desc">Имя <span class="sort-arrow">▶</span></th>
+                            <th data-sort="number" data-order="desc">Задач (всего) <span class="sort-arrow">▶</span></th>
+                            <th data-sort="number" data-order="desc">Задач за неделю <span class="sort-arrow">▶</span></th>
+                            <th data-sort="number" data-order="desc">Сборников (всего) <span class="sort-arrow">▶</span></th>
+                            <th data-sort="number" data-order="desc">Сборников за неделю <span class="sort-arrow">▶</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="rating-body">
+                        {% for stats in users_stats %}
+                            <tr>
+                                <td>{{ stats.display_name }}</td>
+                                <td>{% if stats.show_stats %}{{ stats.total_solved }}{% else %}—{% endif %}</td>
+                                <td>{% if stats.show_stats %}{{ stats.weekly_solved }}{% else %}—{% endif %}</td>
+                                <td>
+                                    {% if stats.can_add_collections and stats.total_collections is not None %}
+                                        {{ stats.total_collections }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if stats.can_add_collections and stats.weekly_collections is not None %}
+                                        {{ stats.weekly_collections }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5">Нет пользователей.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <script>
+                (function() {
+                    var table = document.getElementById('rating-table');
+                    if (!table) return;
+                    var tbody = document.getElementById('rating-body');
+                    if (!tbody) return;
+                    var headers = table.querySelectorAll('thead th');
+
+                    function getCellValue(row, index) {
+                        var cell = row.cells[index];
+                        if (!cell) return '';
+                        var text = cell.textContent.trim();
+                        if (text === '—' || text === '') return null;
+                        return text;
+                    }
+
+                    function sortRows(index, order) {
+                        var rows = Array.from(tbody.rows);
+                        var type = headers[index].getAttribute('data-sort') || 'string';
+                        var isNumber = type === 'number';
+
+                        rows.sort(function(a, b) {
+                            var valA = getCellValue(a, index);
+                            var valB = getCellValue(b, index);
+                            if (valA === null && valB === null) return 0;
+                            if (valA === null) return 1;
+                            if (valB === null) return -1;
+
+                            if (isNumber) {
+                                var numA = parseFloat(valA);
+                                var numB = parseFloat(valB);
+                                if (isNaN(numA)) numA = 0;
+                                if (isNaN(numB)) numB = 0;
+                                return order === 'asc' ? numA - numB : numB - numA;
+                            } else {
+                                var strA = valA.toString().toLowerCase();
+                                var strB = valB.toString().toLowerCase();
+                                if (order === 'asc') {
+                                    return strA.localeCompare(strB);
+                                } else {
+                                    return strB.localeCompare(strA);
+                                }
+                            }
+                        });
+
+                        rows.forEach(function(row) {
+                            tbody.appendChild(row);
+                        });
+
+                        headers.forEach(function(th, i) {
+                            var arrow = th.querySelector('.sort-arrow');
+                            if (arrow) {
+                                if (i === index) {
+                                    arrow.textContent = order === 'desc' ? '▼' : '▲';
+                                } else {
+                                    arrow.textContent = '▶';
+                                }
+                            }
+                        });
+                    }
+
+                    headers.forEach(function(th, index) {
+                        th.style.cursor = 'pointer';
+                        th.addEventListener('click', function() {
+                            var currentOrder = this.getAttribute('data-order') || 'desc';
+                            var newOrder = currentOrder === 'desc' ? 'asc' : 'desc';
+                            this.setAttribute('data-order', newOrder);
+                            headers.forEach(function(h, i) {
+                                if (i !== index) {
+                                    h.setAttribute('data-order', 'desc');
+                                }
+                            });
+                            sortRows(index, newOrder);
+                        });
+                    });
+
+                    headers.forEach(function(th) {
+                        var arrow = th.querySelector('.sort-arrow');
+                        if (arrow) arrow.textContent = '▶';
+                    });
+                })();
+            </script>
+
+        <!-- Вкладка "Настройки олимпиады" -->
+        {% elif tab == 'olympiad' %}
+            <h2>Настройки олимпиады</h2>
+            <div style="margin-top:20px;">
+                {% include 'tasks/profile_edit_content.html' with next=request.path|add:'?tab=olympiad' %}
+            </div>
+
+        {% else %}
+            <p>Выберите вкладку слева.</p>
+        {% endif %}
+    </main>
+</div>
+
+<!-- Модальное окно для удаления аккаунта -->
+<div class="modal-overlay" id="delete-modal">
+    <div class="modal-content">
+        <h3>⚠️ Подтверждение удаления</h3>
+        <p>Вы уверены, что хотите удалить аккаунт? Это действие <strong>необратимо</strong>.</p>
+        <div class="btn-group">
+            <form method="post" action="{% url 'delete_account' %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="button button-danger">Да, удалить</button>
+            </form>
+            <button id="cancel-delete" class="button button-secondary">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        var deleteBtn = document.getElementById('delete-account-btn');
+        var modal = document.getElementById('delete-modal');
+        var cancelBtn = document.getElementById('cancel-delete');
+
+        if (deleteBtn && modal) {
+            deleteBtn.addEventListener('click', function() {
+                modal.classList.add('active');
+            });
+        }
+        if (cancelBtn && modal) {
+            cancelBtn.addEventListener('click', function() {
+                modal.classList.remove('active');
+            });
+        }
+        if (modal) {
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

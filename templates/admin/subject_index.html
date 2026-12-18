@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/css/dashboard.css" %}">{% endblock %}
+
+{% block coltype %}colMS{% endblock %}
+
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block nav-sidebar %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <!-- Кнопки переключения между предметами (вверху) -->
+    <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px;">
+        <a href="/admin/astronomy/" class="button" style="background: #007bff; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Астрономия</a>
+        <a href="/admin/biology/" class="button" style="background: #28a745; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Биология</a>
+        <a href="/admin/physics/" class="button" style="background: #17a2b8; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Физика</a>
+        <a href="/admin/geography/" class="button" style="background: #fd7e14; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">География</a>
+    </div>
+
+    <div class="module">
+        <table summary="{% translate "Models available in the subject administration." %}">
+            <caption>{% translate "Управление предметом" %}</caption>
+            <tbody>
+                {% for section in sections %}
+                    <tr>
+                        <th scope="row">
+                            <a href="{{ section.url }}">{{ section.name }}</a>
+                        </th>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
