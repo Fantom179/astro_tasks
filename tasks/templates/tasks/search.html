@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block content %}
+<h1 class="page-title">Поиск задач</h1>
+
+<div style="display: flex; gap: 15px; margin-bottom: 20px; align-items: center;">
+    <a href="{% if show_table %}{% url 'search_tasks' %}?{% else %}{% url 'search_tasks' %}?table=1{% endif %}" class="button-exit-style" id="toggle-table-btn">
+        {% if show_table %}Поиск задач{% else %}Олимпиадная таблица{% endif %}
+    </a>
+</div>
+
+{% if show_table %}
+    <!-- Блок олимпиадной таблицы -->
+    <div id="olympiad-table-block">
+        <h2>Олимпиадная таблица</h2>
+        <p>Нажмите на диапазон лет в ячейке, чтобы найти задачи по этим параметрам.</p>
+
+        <!-- Таблица для ВсОШ (отдельно, на всю ширину) -->
+        {% with olympiad='vseros' %}
+            <div style="margin-bottom: 30px;">
+                <h3 style="border-bottom: 2px solid #ccc; padding-bottom: 5px;">{{ olympiad_names|get_item:olympiad }}</h3>
+                <div style="overflow-x: auto;">
+                    <table class="olympiad-table" style="border-collapse: collapse; width: 100%; min-width: 400px; border: 1px solid #ccc; background: white;">
+                        <thead>
+                            <tr>
+                                <th style="border: 1px solid #ccc; padding: 8px; background: #f2f2f2; text-align: center; min-width: 80px;">Класс</th>
+                                {% for stage in olympiad_stages|get_item:olympiad %}
+                                    <th style="border: 1px solid #ccc; padding: 8px; background: #f2f2f2; text-align: center;">
+                                        {{ stage_names|get_item:stage }}
+                                    </th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for grade in grades %}
+                                <tr>
+                                    <td style="border: 1px solid #ccc; padding: 8px; font-weight: bold; text-align: center; background: #f9f9f9;">{{ grade }}</td>
+                                    {% for stage in olympiad_stages|get_item:olympiad %}
+                                        <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">
+                                            {% with cell_data=data|get_item:olympiad|get_item:grade|get_item:stage %}
+                                                {% if cell_data.types %}
+                                                    {% for type in types %}
+                                                        {% if type in cell_data.types %}
+                                                            {% with year_data=cell_data.years_by_type|get_item:type %}
+                                                                {% if year_data and year_data.first_year and year_data.last_year %}
+                                                                    <a href="{% url 'search_tasks' %}?olympiad={{ olympiad }}&stage={{ stage }}&type={{ type }}&grade={{ grade }}" style="color: #007bff; text-decoration: underline; margin-right: 5px;">
+                                                                        {{ type_names|get_item:type }}
+                                                                    </a>
+                                                                    <span style="color: #555; font-size: 0.85em;">({{ year_data.first_year }}–{{ year_data.last_year }})</span>
+                                                                    <br>
+                                                                {% else %}
+                                                                    <span style="color: #ccc;">—</span>
+                                                                {% endif %}
+                                                            {% endwith %}
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                {% else %}
+                                                    <span style="color: #ccc;">—</span>
+                                                {% endif %}
+                                            {% endwith %}
+                                        </td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endwith %}
+
+        <!-- МАО и СПбАО в одну строку -->
+        <div style="display: flex; gap: 30px; flex-wrap: wrap; margin-bottom: 30px;">
+            {% for olympiad in 'mao,spbao'|split:',' %}
+                <div style="flex: 1; min-width: 300px;">
+                    <h3 style="border-bottom: 2px solid #ccc; padding-bottom: 5px;">{{ olympiad_names|get_item:olympiad }}</h3>
+                    <div style="overflow-x: auto;">
+                        <table class="olympiad-table" style="border-collapse: collapse; width: 100%; min-width: 300px; border: 1px solid #ccc; background: white;">
+                            <thead>
+                                <tr>
+                                    <th style="border: 1px solid #ccc; padding: 8px; background: #f2f2f2; text-align: center; min-width: 80px;">Класс</th>
+                                    {% for stage in olympiad_stages|get_item:olympiad %}
+                                        <th style="border: 1px solid #ccc; padding: 8px; background: #f2f2f2; text-align: center;">
+                                            {{ stage_names|get_item:stage }}
+                                        </th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for grade in grades %}
+                                    <tr>
+                                        <td style="border: 1px solid #ccc; padding: 8px; font-weight: bold; text-align: center; background: #f9f9f9;">{{ grade }}</td>
+                                        {% for stage in olympiad_stages|get_item:olympiad %}
+                                            <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">
+                                                {% with cell_data=data|get_item:olympiad|get_item:grade|get_item:stage %}
+                                                    {% if cell_data.types %}
+                                                        {% for type in types %}
+                                                            {% if type in cell_data.types %}
+                                                                {% with year_data=cell_data.years_by_type|get_item:type %}
+                                                                    {% if year_data and year_data.first_year and year_data.last_year %}
+                                                                        <a href="{% url 'search_tasks' %}?olympiad={{ olympiad }}&stage={{ stage }}&type={{ type }}&grade={{ grade }}" style="color: #007bff; text-decoration: underline; margin-right: 5px;">
+                                                                            {{ type_names|get_item:type }}
+                                                                        </a>
+                                                                        <span style="color: #555; font-size: 0.85em;">({{ year_data.first_year }}–{{ year_data.last_year }})</span>
+                                                                        <br>
+                                                                    {% else %}
+                                                                        <span style="color: #ccc;">—</span>
+                                                                    {% endif %}
+                                                                {% endwith %}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    {% else %}
+                                                        <span style="color: #ccc;">—</span>
+                                                    {% endif %}
+                                                {% endwith %}
+                                            </td>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% else %}
+    <!-- Блок обычного поиска -->
+    <div id="search-block">
+        <form method="get" action="{% url 'search_tasks' %}" id="search-form">
+            <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+                <div>
+                    <label for="olympiad">Олимпиада:</label>
+                    <select name="olympiad" id="olympiad">
+                        <option value="">Все</option>
+                        {% for code, name in olympiads %}
+                            <option value="{{ code }}" {% if selected_olympiad == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="stage">Этап:</label>
+                    <select name="stage" id="stage">
+                        <option value="">Все</option>
+                        {% for code, name in stages %}
+                            <option value="{{ code }}" {% if selected_stage == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="type">Тип тура:</label>
+                    <select name="type" id="type">
+                        <option value="">Все</option>
+                        {% for code, name in types %}
+                            <option value="{{ code }}" {% if selected_type == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="year">Год:</label>
+                    <select name="year" id="year">
+                        <option value="">Все</option>
+                        {% for code, name in years %}
+                            <option value="{{ code }}" {% if selected_year == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="grade">Класс:</label>
+                    <select name="grade" id="grade">
+                        <option value="">Все</option>
+                        {% for code, name in grades %}
+                            <option value="{{ code }}" {% if selected_grade|stringformat:"s" == code|stringformat:"s" %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Блок тем -->
+            <div id="topics-section-block" class="topics-section" style="margin-bottom: 20px;">
+                <div class="topics-toggle-header" style="display: flex; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('open')">
+                    <span style="font-weight: bold;">Темы</span>
+                    <span class="topics-toggle-icon" style="margin-left: auto;">▼</span>
+                </div>
+                <div class="topics-content">
+                    <div id="topics-tree">
+                        {% for item in topics_tree %}
+                            <div class="topic-group" style="margin-bottom: 10px;">
+                                <div class="topic-header" style="display: flex; align-items: center; cursor: pointer;">
+                                    <input type="checkbox" class="root-checkbox" data-root-id="{{ item.root.id }}" id="root-{{ item.root.id }}" onclick="event.stopPropagation();">
+                                    <label for="root-{{ item.root.id }}" style="cursor: pointer; margin-left: 5px;" onclick="event.stopPropagation();">
+                                        <strong>{{ item.root.name }}</strong>
+                                    </label>
+                                    <span class="toggle-icon" style="margin-left: auto;">▼</span>
+                                </div>
+                                <div class="children" style="margin-left: 20px;">
+                                    {% for child in item.children %}
+                                        <div>
+                                            <input type="checkbox" name="topics" value="{{ child.id }}" class="child-checkbox" data-root-id="{{ item.root.id }}" id="child-{{ child.id }}" {% if child.id in selected_topics %}checked{% endif %}>
+                                            <label for="child-{{ child.id }}">{{ child.name }}</label>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="expand-all" style="padding: 2px 10px; background-color: #007bff; color: white; border: none; border-radius: 12px; font-size: 0.7em; cursor: pointer;">Развернуть все</button>
+                    <button type="button" class="collapse-all" style="padding: 2px 10px; background-color: #007bff; color: white; border: none; border-radius: 12px; font-size: 0.7em; cursor: pointer;">Свернуть все</button>
+                </div>
+            </div>
+            <button type="submit" class="button-exit-style">Искать</button>
+        </form>
+
+        <hr>
+
+        <h2>Результаты ({{ total_count }})</h2>
+        <p>Показано {{ tasks|length }} из {{ total_count }}</p>
+
+        {% if tasks %}
+            <div class="table-responsive">
+                <table border="1" cellpadding="5" style="border-collapse: collapse; min-width: 600px; width: auto;" id="task-table">
+                    <thead>
+                        <tr>
+                            <th>Сборник</th>
+                            <th>№ задачи</th>
+                            <th>Темы</th>
+                            <th>Условие (TeX)</th>
+                            <th>Условие (PDF)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="task-table-body">
+                        {% for task in tasks %}
+                            <tr>
+                                <td>{{ task.collection_name }}</td>
+                                <td>{{ task.task_number }}</td>
+                                <td>
+                                    {% for topic in task.topics %}
+                                        {{ topic.name }}{% if not forloop.last %}, {% endif %}
+                                    {% endfor %}
+                                </td>
+                                <td>
+                                    {% if task.problem_tex_url %}
+                                        <a href="{{ task.problem_tex_url }}" download>Скачать TeX</a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if task.problem_pdf_url %}
+                                        <a href="{{ task.problem_pdf_url }}" download>Скачать PDF</a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if has_more %}
+                <div id="load-more-container" style="text-align: center; margin-top: 20px;">
+                    <button id="load-more-btn" class="button-exit-style" data-offset="{{ current_offset|add:limit }}" data-limit="{{ limit }}" data-total="{{ total_count }}">Загрузить ещё</button>
+                </div>
+            {% else %}
+                <div id="load-more-container" style="text-align: center; margin-top: 20px;">
+                    <p>Все задачи загружены ({{ total_count }})</p>
+                </div>
+            {% endif %}
+        {% else %}
+            <p>Задачи не найдены.</p>
+        {% endif %}
+    </div>
+{% endif %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Переключение между поиском и таблице
+        // Управление темами (раскрытие/сворачивание)
+        const rootCheckboxes = document.querySelectorAll('.root-checkbox');
+        const childCheckboxes = document.querySelectorAll('.child-checkbox');
+
+        function updateRootState(rootId) {
+            const children = document.querySelectorAll(`.child-checkbox[data-root-id="${rootId}"]`);
+            const root = document.querySelector(`.root-checkbox[data-root-id="${rootId}"]`);
+            const checkedCount = Array.from(children).filter(ch => ch.checked).length;
+            if (checkedCount === 0) {
+                root.checked = false;
+                root.indeterminate = false;
+            } else if (checkedCount === children.length) {
+                root.checked = true;
+                root.indeterminate = false;
+            } else {
+                root.checked = false;
+                root.indeterminate = true;
+            }
+        }
+
+        childCheckboxes.forEach(child => {
+            child.addEventListener('change', function() {
+                updateRootState(this.dataset.rootId);
+            });
+        });
+
+        rootCheckboxes.forEach(root => {
+            root.addEventListener('change', function(e) {
+                const rootId = this.dataset.rootId;
+                const children = document.querySelectorAll(`.child-checkbox[data-root-id="${rootId}"]`);
+                children.forEach(child => child.checked = this.checked);
+                updateRootState(rootId);
+            });
+        });
+
+        document.querySelectorAll('.topic-header').forEach(header => {
+            header.addEventListener('click', function(e) {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return;
+                const group = this.closest('.topic-group');
+                if (group) {
+                    group.classList.toggle('open');
+                }
+            });
+        });
+
+        rootCheckboxes.forEach(root => updateRootState(root.dataset.rootId));
+
+        document.querySelector('.expand-all')?.addEventListener('click', function() {
+            document.querySelectorAll('.topic-group').forEach(group => group.classList.add('open'));
+        });
+        document.querySelector('.collapse-all')?.addEventListener('click', function() {
+            document.querySelectorAll('.topic-group').forEach(group => group.classList.remove('open'));
+        });
+
+        // Скрытие блока тем на мобильных
+        function handleTopicsVisibility() {
+            const topicsBlock = document.getElementById('topics-section-block');
+            if (!topicsBlock) return;
+            if (window.innerWidth <= 768) {
+                topicsBlock.style.display = 'none';
+            } else {
+                topicsBlock.style.display = '';
+            }
+        }
+        handleTopicsVisibility();
+        window.addEventListener('resize', handleTopicsVisibility);
+
+        // ---- Пагинация: загрузка ещё задач ----
+        (function() {
+            var loadBtn = document.getElementById('load-more-btn');
+            var tableBody = document.getElementById('task-table-body');
+            var container = document.getElementById('load-more-container');
+            if (!loadBtn || !tableBody) return;
+
+            var isLoading = false;
+
+            loadBtn.addEventListener('click', function() {
+                if (isLoading) return;
+                isLoading = true;
+                loadBtn.textContent = 'Загрузка...';
+                loadBtn.disabled = true;
+
+                var offset = parseInt(loadBtn.dataset.offset);
+                var limit = parseInt(loadBtn.dataset.limit);
+
+                // Собираем текущие параметры фильтрации из формы
+                var form = document.getElementById('search-form');
+                var formData = new FormData(form);
+                var params = new URLSearchParams(formData);
+                // Добавляем параметры пагинации
+                params.set('ajax', '1');
+                params.set('offset', offset);
+                params.set('limit', limit);
+
+                fetch('?' + params.toString(), {
+                    method: 'GET',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(function(response) {
+                    if (!response.ok) throw new Error('Ошибка сети');
+                    return response.json();
+                })
+                .then(function(data) {
+                    // Добавляем новые строки
+                    if (data.html) {
+                        tableBody.insertAdjacentHTML('beforeend', data.html);
+                    }
+                    // Обновляем offset
+                    loadBtn.dataset.offset = data.next_offset;
+                    // Если больше нет задач, скрываем кнопку
+                    if (!data.has_more) {
+                        container.innerHTML = '<p>Все задачи загружены (' + loadBtn.dataset.total + ')</p>';
+                    } else {
+                        loadBtn.textContent = 'Загрузить ещё';
+                        loadBtn.disabled = false;
+                    }
+                    isLoading = false;
+                })
+                .catch(function(error) {
+                    console.error('Ошибка загрузки:', error);
+                    loadBtn.textContent = 'Ошибка, попробуйте снова';
+                    loadBtn.disabled = false;
+                    isLoading = false;
+                });
+            });
+        })();
+    });
+</script>
+
+<style>
+    .topic-group {
+        border-left: 1px solid #ccc;
+        padding-left: 10px;
+        margin-bottom: 5px;
+    }
+    .children {
+        margin-top: 5px;
+        display: none;
+    }
+    .topic-group.open .children {
+        display: block;
+    }
+    .root-checkbox {
+        margin-right: 5px;
+    }
+    .child-checkbox {
+        margin-right: 5px;
+    }
+    .toggle-icon {
+        transition: transform 0.2s;
+        font-size: 0.9em;
+        user-select: none;
+    }
+    .topic-group.open .toggle-icon {
+        transform: rotate(180deg);
+    }
+    button {
+        margin-top: 10px;
+        margin-right: 5px;
+    }
+    .topics-section .topics-content {
+        display: none;
+    }
+    .topics-section.open .topics-content {
+        display: block;
+    }
+    .topics-toggle-icon {
+        transition: transform 0.2s;
+        font-size: 0.9em;
+        user-select: none;
+    }
+    .topics-section.open .topics-toggle-icon {
+        transform: rotate(180deg);
+    }
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
+        max-width: 100%;
+    }
+    .table-responsive table {
+        min-width: 600px;
+        width: auto;
+    }
+    .table-responsive::-webkit-scrollbar {
+        height: 8px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+    }
+    .table-responsive::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+    .olympiad-table th,
+    .olympiad-table td {
+        border: 1px solid #ccc;
+        padding: 6px 10px;
+        text-align: center;
+        font-size: 0.9em;
+    }
+    .olympiad-table th {
+        background-color: #f2f2f2;
+        font-weight: 600;
+    }
+    .olympiad-table a {
+        color: #007bff;
+        text-decoration: underline;
+    }
+    .olympiad-table a:hover {
+        color: #0056b3;
+    }
+    @media (max-width: 768px) {
+        .olympiad-table {
+            font-size: 0.7em;
+        }
+        .olympiad-table th,
+        .olympiad-table td {
+            padding: 4px 6px;
+        }
+    }
+    .olympiad-table,
+    .olympiad-table thead,
+    .olympiad-table tbody,
+    .olympiad-table tr,
+    .olympiad-table th,
+    .olympiad-table td {
+        background-color: var(--bg-color, #fff) !important;
+        border-color: var(--border-color, #ccc) !important;
+        color: var(--text-color, #333) !important;
+    }
+    .olympiad-table th {
+        background-color: var(--table-header-bg, #f2f2f2) !important;
+    }
+    .olympiad-table td:first-child {
+        background-color: var(--bg-color, #fff) !important;
+    }
+    .olympiad-table a {
+        color: var(--button-bg, #007bff) !important;
+    }
+    .olympiad-table a:hover {
+        color: var(--button-hover, #0056b3) !important;
+    }
+    .olympiad-table span {
+        color: var(--text-secondary, #555) !important;
+    }
+    a.button-exit-style {
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+    a.button-exit-style:hover {
+        background-color: #0056b3;
+        color: #fff !important;
+        transform: scale(1.05);
+    }
+</style>
+{% endblock %}

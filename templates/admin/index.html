@@ -1,0 +1,12 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+    <!-- Кнопки предметов вверху -->
+    <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px;">
+        <a href="/admin/astronomy/" class="button" style="background: #007bff; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Астрономия</a>
+        <a href="/admin/biology/" class="button" style="background: #28a745; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Биология</a>
+        <a href="/admin/physics/" class="button" style="background: #17a2b8; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">Физика</a>
+        <a href="/admin/geography/" class="button" style="background: #fd7e14; color: white; padding: 6px 15px; border-radius: 25px; text-decoration: none; font-size: 0.9em;">География</a>
+    </div>
+    {{ block.super }}
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">Настройки профиля</h1>
+
+<form method="post" action="{% url 'profile_settings' %}" id="settings-form">
+    {% csrf_token %}
+    
+    <!-- Имя (автосохранение) -->
+    <div style="display: flex; align-items: baseline; margin-bottom: 15px;">
+        <label for="first_name" style="width: 180px; flex-shrink: 0;">Имя:</label>
+        <input type="text" name="first_name" id="first_name" value="{{ user.first_name }}" style="width: 250px; padding: 8px; box-sizing: border-box;">
+        <span id="name-save-indicator" style="margin-left: 15px; font-size: 0.9em; color: var(--text-secondary, #666);"></span>
+    </div>
+
+    <!-- Почта (только для просмотра) -->
+    <div style="display: flex; align-items: baseline; margin-bottom: 15px;">
+        <label style="width: 180px; flex-shrink: 0;">Почта:</label>
+        <span>{{ user.email }}</span>
+    </div>
+</form>
+
+<hr style="margin: 30px 0;">
+
+<!-- Блок смены пароля -->
+<div id="change-password-block">
+    <button type="button" id="show-password-form" class="button-secondary">Изменить пароль</button>
+
+    <div id="password-form-container" style="display: none; margin-top: 20px;">
+        <form method="post" action="{% url 'profile_settings' %}" id="password-form">
+            {% csrf_token %}
+            <div style="margin-bottom: 15px;">
+                <label for="old_password" style="display: block; margin-bottom: 5px;">Старый пароль:</label>
+                <input type="password" name="old_password" id="old_password" style="width: 250px; padding: 8px; box-sizing: border-box;" required>
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label for="new_password1" style="display: block; margin-bottom: 5px;">Новый пароль:</label>
+                <input type="password" name="new_password1" id="new_password1" style="width: 250px; padding: 8px; box-sizing: border-box;" required>
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label for="new_password2" style="display: block; margin-bottom: 5px;">Подтверждение нового пароля:</label>
+                <input type="password" name="new_password2" id="new_password2" style="width: 250px; padding: 8px; box-sizing: border-box;" required>
+            </div>
+            <button type="submit" name="change_password" class="button">Сохранить новый пароль</button>
+            <button type="button" id="cancel-password" class="button-secondary">Отмена</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Автосохранение имени
+    (function() {
+        var nameInput = document.getElementById('first_name');
+        var indicator = document.getElementById('name-save-indicator');
+        var form = document.getElementById('settings-form');
+        var saveTimeout = null;
+
+        function autoSaveName() {
+            if (!nameInput) return;
+            indicator.textContent = '⏳ Сохранение...';
+            var formData = new FormData(form);
+            // Добавляем флаг, чтобы вьюха поняла, что это сохранение имени
+            formData.append('save_name', '1');
+
+            fetch(form.action || window.location.href, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                }
+            })
+            .then(function(response) {
+                if (response.ok) {
+                    indicator.textContent = '✅ Сохранено';
+                    setTimeout(function() {
+                        indicator.textContent = '';
+                    }, 3000);
+                } else {
+                    indicator.textContent = '❌ Ошибка сохранения';
+                }
+            })
+            .catch(function() {
+                indicator.textContent = '❌ Ошибка сети';
+            });
+        }
+
+        nameInput.addEventListener('input', function() {
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(autoSaveName, 1000);
+        });
+    })();
+
+    // Показ/скрытие формы смены пароля
+    document.getElementById('show-password-form').addEventListener('click', function() {
+        document.getElementById('password-form-container').style.display = 'block';
+        this.style.display = 'none';
+    });
+
+    document.getElementById('cancel-password').addEventListener('click', function() {
+        document.getElementById('password-form-container').style.display = 'none';
+        document.getElementById('show-password-form').style.display = 'inline-block';
+    });
+</script>
+{% endblock %}

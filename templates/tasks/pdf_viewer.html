@@ -1,0 +1,264 @@
+{% extends "base_empty.html" %}
+
+{% block content %}
+<style>
+    .pdf-container { position: relative; width: 100%; height: 100vh; overflow: hidden; background: #f0f0f0; }
+    .pdf-container iframe { width: 100%; height: 100%; border: none; }
+    .overlay-widget { position: absolute; bottom: 30px; left: 30px; background: rgba(0,0,0,0.85); color: white; padding: 15px 20px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; backdrop-filter: blur(4px); z-index: 10; box-shadow: 0 4px 20px rgba(0,0,0,0.5); cursor: grab; user-select: none; min-width: 140px; }
+    .overlay-widget:active { cursor: grabbing; }
+    .overlay-widget .timer { font-size: 1.8em; font-weight: bold; text-align: center; }
+    .overlay-widget .btn-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .overlay-widget .btn { background: #007bff; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 0.9em; transition: background 0.2s, transform 0.2s; }
+    .overlay-widget .btn:hover { background: #0056b3; transform: scale(1.05); }
+    .overlay-widget .btn.danger { background: #dc3545; }
+    .overlay-widget .btn.danger:hover { background: #c82333; }
+    .overlay-widget .btn.success { background: #28a745; }
+    .overlay-widget .btn.success:hover { background: #218838; }
+    @media (max-width:600px) { .overlay-widget { padding: 12px 16px; gap: 10px; bottom: 10px; left: 5%; width: 90%; } .overlay-widget .timer { font-size: 1.5em; } }
+    #congrats-message {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(0,0,0,0.85);
+        color: white;
+        padding: 30px;
+        border-radius: 12px;
+        text-align: center;
+        z-index: 20;
+        max-width: 90%;
+        max-height: 90%;
+        overflow-y: auto;
+    }
+    #congrats-message h2 { margin-top: 0; }
+    #congrats-message table { margin: 0 auto; border-collapse: collapse; }
+    #congrats-message table th, #congrats-message table td { border: 1px solid #fff; padding: 6px 12px; }
+    #congrats-message a.button { background: #28a745; color: white; padding: 8px 20px; border-radius: 6px; text-decoration: none; display: inline-block; margin-top: 15px; }
+    #congrats-message a.button:hover { background: #218838; }
+</style>
+
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<div class="pdf-container">
+    <iframe src="{% url 'view_pdf' filename=filename %}"></iframe>
+    <div class="overlay-widget" id="overlay-widget">
+        <div class="timer" id="timer-display">--:--:--</div>
+        <div class="btn-group">
+            <a href="{% url 'view_pdf' filename=filename %}?download=1" class="btn" download>Скачать</a>
+            <a href="{% url 'download_constants_pdf' subject_slug=subject_slug %}" class="btn" target="_blank">Справочные</a>
+            <button class="btn danger" id="finish-early">Завершить</button>
+        </div>
+    </div>
+    <div id="congrats-message">
+        <h2>🎉 Олимпиада завершена!</h2>
+        <p>Отметьте решённые задачи:</p>
+        <div id="tasks-table-container"></div>
+        <a href="/" class="button">Главная</a>
+    </div>
+</div>
+
+<script id="viewer-data" type="application/json">
+{
+    "startTimestamp": {{ start_timestamp }},
+    "durationSeconds": {{ duration_seconds }},
+    "tasks": {{ tasks_json|safe }}
+}
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    sessionStorage.removeItem('olympiad_finished');
+    
+    var dataElement = document.getElementById('viewer-data');
+    var data;
+    try {
+        data = JSON.parse(dataElement.textContent);
+    } catch(e) {
+        console.error('Ошибка парсинга JSON:', e);
+        data = {
+            startTimestamp: Math.floor(Date.now() / 1000),
+            durationSeconds: 10800,
+            tasks: []
+        };
+    }
+
+    console.log('startTimestamp:', data.startTimestamp);
+    console.log('durationSeconds:', data.durationSeconds);
+
+    var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+    var startTime = new Date(data.startTimestamp * 1000);
+    var durationSeconds = data.durationSeconds || 10800;
+
+    var timerDisplay = document.getElementById('timer-display');
+    var finishBtn = document.getElementById('finish-early');
+    var congratsDiv = document.getElementById('congrats-message');
+    var tasksContainer = document.getElementById('tasks-table-container');
+
+    var timerInterval = null;
+
+    function updateTimer() {
+        var now = new Date();
+        var diffSeconds = Math.floor((now - startTime) / 1000);
+        var remaining = Math.max(0, durationSeconds - diffSeconds);
+        var hours = String(Math.floor(remaining / 3600)).padStart(2, '0');
+        var minutes = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+        var seconds = String(remaining % 60).padStart(2, '0');
+        timerDisplay.textContent = hours + ':' + minutes + ':' + seconds;
+        if (remaining <= 0) {
+            clearInterval(timerInterval);
+            finishOlympiad();
+        }
+    }
+
+    function finishOlympiad() {
+        congratsDiv.style.display = 'block';
+        sessionStorage.setItem('olympiad_finished', 'true');
+        if (timerInterval) clearInterval(timerInterval);
+        // Загружаем список задач и строим таблицу
+        fetch('/last_olympiad_tasks/')
+            .then(response => response.json())
+            .then(tasks => {
+                if (tasks && tasks.length > 0) {
+                    buildTable(tasks);
+                } else {
+                    tasksContainer.innerHTML = '<p>Нет задач для отображения.</p>';
+                }
+            })
+            .catch(err => {
+                console.error('Ошибка загрузки задач:', err);
+                tasksContainer.innerHTML = '<p>Ошибка загрузки списка задач.</p>';
+            });
+        // Очищаем сессию на сервере
+        fetch('/clear_olympiad_session/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'Content-Type': 'application/json',
+            },
+        }).catch(function() {});
+    }
+
+    function buildTable(tasks) {
+        var html = '<table border="1" cellpadding="5" style="border-collapse: collapse; margin: 0 auto;">';
+        html += '<tr><th>№</th>';
+        for (var i = 0; i < tasks.length; i++) {
+            html += '<th>' + (i+1) + '</th>';
+        }
+        html += '</tr>';
+        html += '<tr><td>Решено</td>';
+        for (var i = 0; i < tasks.length; i++) {
+            var task = tasks[i];
+            html += '<td><input type="checkbox" class="task-checkbox" data-collection="' + task.collection_id + '" data-number="' + task.number + '"></td>';
+        }
+        html += '</tr>';
+        html += '</table>';
+        tasksContainer.innerHTML = html;
+
+        // Автосохранение при изменении чекбоксов
+        document.querySelectorAll('.task-checkbox').forEach(function(cb) {
+            cb.addEventListener('change', function() {
+                var selected = [];
+                document.querySelectorAll('.task-checkbox:checked').forEach(function(checked) {
+                    selected.push({
+                        collection_id: parseInt(checked.dataset.collection),
+                        number: parseInt(checked.dataset.number)
+                    });
+                });
+                fetch('/save_solved/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify(selected)
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Ошибка сохранения');
+                    console.log('Сохранение успешно');
+                })
+                .catch(e => console.error('Ошибка сохранения:', e));
+            });
+        });
+    }
+
+    finishBtn.addEventListener('click', function() {
+        if (confirm('Завершить олимпиаду досрочно?')) {
+            clearInterval(timerInterval);
+            finishOlympiad();
+        }
+    });
+
+    timerInterval = setInterval(updateTimer, 1000);
+    updateTimer();
+
+    if (sessionStorage.getItem('olympiad_finished') === 'true') {
+        finishOlympiad();
+    }
+
+    // Draggable (оставляем как есть)
+    var widget = document.getElementById('overlay-widget');
+    var offsetX = 0, offsetY = 0, isDragging = false;
+
+    widget.addEventListener('mousedown', function(e) {
+        if (e.target.closest('.btn-group')) return;
+        isDragging = true;
+        var rect = widget.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        widget.style.cursor = 'grabbing';
+        e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (!isDragging) return;
+        var left = e.clientX - offsetX;
+        var top = e.clientY - offsetY;
+        var container = widget.parentElement;
+        var maxX = container.clientWidth - widget.offsetWidth;
+        var maxY = container.clientHeight - widget.offsetHeight;
+        left = Math.min(Math.max(0, left), maxX);
+        top = Math.min(Math.max(0, top), maxY);
+        widget.style.left = left + 'px';
+        widget.style.top = top + 'px';
+        widget.style.bottom = 'auto';
+    });
+
+    document.addEventListener('mouseup', function() {
+        if (isDragging) {
+            isDragging = false;
+            widget.style.cursor = 'grab';
+        }
+    });
+
+    widget.addEventListener('touchstart', function(e) {
+        if (e.target.closest('.btn-group')) return;
+        var touch = e.touches[0];
+        var rect = widget.getBoundingClientRect();
+        offsetX = touch.clientX - rect.left;
+        offsetY = touch.clientY - rect.top;
+        isDragging = true;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+        if (!isDragging) return;
+        var touch = e.touches[0];
+        var left = touch.clientX - offsetX;
+        var top = touch.clientY - offsetY;
+        var container = widget.parentElement;
+        var maxX = container.clientWidth - widget.offsetWidth;
+        var maxY = container.clientHeight - widget.offsetHeight;
+        left = Math.min(Math.max(0, left), maxX);
+        top = Math.min(Math.max(0, top), maxY);
+        widget.style.left = left + 'px';
+        widget.style.top = top + 'px';
+        widget.style.bottom = 'auto';
+    }, { passive: true });
+
+    document.addEventListener('touchend', function() {
+        isDragging = false;
+    });
+});
+</script>
+{% endblock %}

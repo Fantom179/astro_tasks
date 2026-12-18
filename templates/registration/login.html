@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">Вход</h1>
+
+<style>
+    .login-form p {
+        display: flex;
+        align-items: baseline;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+    .login-form p label {
+        width: 100px;
+        flex-shrink: 0;
+        font-weight: normal;
+    }
+    .login-form p input {
+        flex: 1;
+        padding: 6px;
+        box-sizing: border-box;
+        max-width: 180px;
+        min-width: 120px;
+    }
+    .login-form .errorlist {
+        color: red;
+        font-size: 0.85em;
+        margin: 4px 0 0 180px;
+        width: 100%;
+    }
+</style>
+
+<form method="post" class="login-form">
+    {% csrf_token %}
+
+    <p>
+        <label for="id_username">Почта:</label>
+        <input type="email" name="username" id="id_username" placeholder="example@mail.ru" required autocomplete="email" value="{{ form.username.value|default:'' }}">
+        {% if form.username.errors %}
+            <ul class="errorlist">
+                {% for error in form.username.errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </p>
+
+    <p>
+        <label for="id_password">Пароль:</label>
+        <input type="password" name="password" id="id_password" required autocomplete="current-password">
+        {% if form.password.errors %}
+            <ul class="errorlist">
+                {% for error in form.password.errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </p>
+
+    {% if form.non_field_errors %}
+        <ul class="errorlist">
+            {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <button type="submit" class="button">Войти</button>
+</form>
+<p><a href="{% url 'register' %}">Регистрация</a></p>
+{% endblock %}

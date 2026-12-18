@@ -1,0 +1,14 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage{fontspec}
+\setmainfont{Liberation Serif}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{geometry}
+\usepackage{graphicx}
+\graphicspath{{./}}
+\usepackage{tabularx, booktabs, caption}
+\geometry{top=6mm, bottom=30mm, left=15mm, right=15mm}
+\newcounter{task}
+\setcounter{task}{1}
+\newcommand{\task}{\refstepcounter{task}}
+\typeout{Graphics path: \Ginput@path}

@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Создание нового сборника</h1>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Создать сборник</button>
+</form>
+<a href="{% url 'collection_list' %}">К списку сборников</a>
+{% endblock %}

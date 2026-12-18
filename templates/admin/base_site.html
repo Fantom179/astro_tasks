@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrahead %}
+{{ block.super }}
+{% if subject_slug %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var sidebar = document.getElementById('nav-sidebar');
+            if (sidebar) {
+                sidebar.style.visibility = 'visible';
+                sidebar.style.display = 'block';
+                sidebar.style.left = '0';
+                sidebar.style.marginLeft = '0';
+            }
+            var container = document.getElementById('container');
+            if (container) {
+                container.classList.remove('sidebar-closed');
+            }
+        });
+    </script>
+{% endif %}
+{% endblock %}

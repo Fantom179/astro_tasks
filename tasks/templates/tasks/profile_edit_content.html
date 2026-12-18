@@ -1,0 +1,361 @@
+{% load custom_filters %}
+
+<form method="post" id="profile-form" action="{% url 'profile_edit' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next|default:request.path }}">
+
+    {% for day_code, day_name in day_choices %}
+        {% with day_data=weekly_data|get_item:day_code %}
+        <div class="day-block" data-day="{{ day_code }}">
+            <div class="day-header">
+                <input type="checkbox" name="day_{{ day_code }}_enabled" id="day_{{ day_code }}_enabled" class="day-enabled" {% if day_data %}checked{% endif %}>
+                <label for="day_{{ day_code }}_enabled">{{ day_name }}</label>
+                <span class="day-toggle" data-day="{{ day_code }}">▼</span>
+            </div>
+
+            <div class="day-settings" id="settings-{{ day_code }}">
+                <h3>Олимпиады:</h3>
+                <div class="checkbox-group">
+                    {% for code, name in olympiad_choices %}
+                        <label><input type="checkbox" name="day_{{ day_code }}_olympiads" value="{{ code }}" {% if day_data and code in day_data.olympiads %}checked{% endif %}> {{ name }}</label>
+                    {% endfor %}
+                </div>
+
+                <h3>Этапы:</h3>
+                <div class="checkbox-group">
+                    {% for code, name in stage_choices %}
+                        <label><input type="checkbox" name="day_{{ day_code }}_stages" value="{{ code }}" {% if day_data and code in day_data.stages %}checked{% endif %}> {{ name }}</label>
+                    {% endfor %}
+                </div>
+
+                <h3>Типы тура:</h3>
+                <div class="checkbox-group">
+                    {% for code, name in type_choices %}
+                        <label><input type="checkbox" name="day_{{ day_code }}_types" value="{{ code }}" {% if day_data and code in day_data.types %}checked{% endif %}> {{ name }}</label>
+                    {% endfor %}
+                </div>
+
+                <h3>Классы:</h3>
+                <div class="checkbox-group">
+                    {% for code, name in grade_choices %}
+                        <label><input type="checkbox" name="day_{{ day_code }}_grades" value="{{ code }}" {% if day_data and code in day_data.grades %}checked{% endif %}> {{ name }}</label>
+                    {% endfor %}
+                </div>
+
+                <h3>Темы:</h3>
+                <div class="topics-tree">
+                    {% for item in topics_tree %}
+                        <div class="topic-group">
+                            <div class="topic-header">
+                                <input type="checkbox" class="root-checkbox" data-day="{{ day_code }}" data-root-id="{{ item.root.id }}" id="day_{{ day_code }}_root_{{ item.root.id }}">
+                                <label for="day_{{ day_code }}_root_{{ item.root.id }}"><strong>{{ item.root.name }}</strong></label>
+                                <span class="toggle-icon" data-day="{{ day_code }}" data-root-id="{{ item.root.id }}">▼</span>
+                            </div>
+                            <div class="children" id="day_{{ day_code }}_children_{{ item.root.id }}">
+                                {% for child in item.children %}
+                                    <div>
+                                        <input type="checkbox" name="day_{{ day_code }}_topics" value="{{ child.id }}" class="child-checkbox" data-day="{{ day_code }}" data-root-id="{{ item.root.id }}" id="day_{{ day_code }}_child_{{ child.id }}" {% if day_data and child.id in day_data.topics %}checked{% endif %}>
+                                        <label for="day_{{ day_code }}_child_{{ child.id }}">{{ child.name }}</label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="expand-collapse-buttons">
+                    <button type="button" class="expand-all" data-day="{{ day_code }}">Развернуть все</button>
+                    <button type="button" class="collapse-all" data-day="{{ day_code }}">Свернуть все</button>
+                </div>
+
+                <h3>Количество задач:</h3>
+                <select name="day_{{ day_code }}_tasks_count">
+                    <option value="2" {% if day_data and day_data.tasks_count == '2' %}selected{% endif %}>2</option>
+                    <option value="3" {% if day_data and day_data.tasks_count == '3' %}selected{% endif %}>3</option>
+                    <option value="4" {% if day_data and day_data.tasks_count == '4' %}selected{% endif %}>4</option>
+                    <option value="5" {% if day_data and day_data.tasks_count == '5' %}selected{% endif %}>5</option>
+                    <option value="6" {% if day_data and day_data.tasks_count == '6' %}selected{% endif %}>6</option>
+                    <option value="7" {% if day_data and day_data.tasks_count == '7' %}selected{% endif %}>7</option>
+                    <option value="8" {% if day_data and day_data.tasks_count == '8' %}selected{% endif %}>8</option>
+                    <option value="9" {% if day_data and day_data.tasks_count == '9' %}selected{% endif %}>9</option>
+                    {% if user.is_superuser %}
+                        <option value="all" {% if day_data and day_data.tasks_count == 'all' %}selected{% endif %}>Все</option>
+                    {% endif %}
+                </select>
+
+                <h3>Время начала:</h3>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <select name="day_{{ day_code }}_hour">
+                        {% for val, label in hour_choices %}
+                            <option value="{{ val }}" {% if day_data and day_data.time|slice:":2" == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <span>:</span>
+                    <select name="day_{{ day_code }}_minute">
+                        {% for val, label in minute_choices %}
+                            <option value="{{ val }}" {% if day_data and day_data.time|slice:"-2:" == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <h3>Длительность:</h3>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <select name="day_{{ day_code }}_duration_hours">
+                        {% for i in "123456"|make_list %}
+                            <option value="{{ i }}" {% if day_data and day_data.duration|get_hours|stringformat:"d" == i %}selected{% endif %}>{{ i }} ч</option>
+                        {% endfor %}
+                    </select>
+                    <select name="day_{{ day_code }}_duration_minutes">
+                        <option value="0" {% if day_data and day_data.duration|get_minutes == 0 %}selected{% endif %}>00 мин</option>
+                        <option value="30" {% if day_data and day_data.duration|get_minutes == 30 %}selected{% endif %}>30 мин</option>
+                    </select>
+                </div>
+
+                <p>
+                    <input type="checkbox" name="day_{{ day_code }}_exclude_solved" id="day_{{ day_code }}_exclude_solved" {% if day_data and day_data.exclude_solved %}checked{% endif %}>
+                    <label for="day_{{ day_code }}_exclude_solved">Не включать решённые задачи</label>
+                </p>
+            </div>
+        </div>
+        {% endwith %}
+    {% endfor %}
+
+    <hr class="divider">
+
+    <div id="solved-tasks-container">
+        <div class="solved-toggle-wrap" id="solved-toggle">
+            <strong>Решённые задачи</strong>
+            <span id="solved-arrow">▶</span>
+        </div>
+        <div id="solved-tasks-table-container" class="solved-container">
+            <p class="solved-note">Отметьте галочками те задачи, которые вы уже решили и не собираетесь решать заново.</p>
+            <div class="solved-table-wrap" id="solved-tasks-table"></div>
+        </div>
+    </div>
+    <input type="hidden" name="solved_tasks" id="solved-tasks" value="{{ solved_tasks_json }}">
+
+    <div style="margin-top: 20px;">
+        <button type="submit" id="save-button" class="button" style="display: none;">Сохранить</button>
+    </div>
+</form>
+
+<script>
+(function() {
+    // ---- Автоматическое сохранение через AJAX ----
+    var saveTimeout = null;
+    var form = document.getElementById('profile-form');
+    var saveIndicator = document.createElement('span');
+    saveIndicator.style.cssText = 'margin-left: 15px; font-size: 0.9em; color: var(--text-secondary, #666);';
+    saveIndicator.textContent = '';
+    form.appendChild(saveIndicator);
+
+    function autoSave() {
+        var saveButton = document.getElementById('save-button');
+        if (saveButton) saveButton.disabled = true;
+        saveIndicator.textContent = '⏳ Сохранение...';
+        var formData = new FormData(form);
+        fetch(form.action || window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(function(response) {
+            if (response.ok) {
+                saveIndicator.textContent = '✅ Сохранено';
+                setTimeout(function() { saveIndicator.textContent = ''; }, 3000);
+            } else {
+                saveIndicator.textContent = '❌ Ошибка сохранения';
+            }
+        })
+        .catch(function() {
+            saveIndicator.textContent = '❌ Ошибка сети';
+        })
+        .finally(function() {
+            if (saveButton) saveButton.disabled = false;
+        });
+    }
+
+    function onFieldChange() {
+        if (saveTimeout) clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(autoSave, 1000);
+    }
+
+    // Делегируем события на все поля формы
+    form.addEventListener('change', onFieldChange);
+    form.addEventListener('input', onFieldChange);
+
+    // ---- Сворачиваем все дни при загрузке ----
+    document.querySelectorAll('.day-block').forEach(function(block) {
+        block.classList.remove('open');
+    });
+
+    document.querySelectorAll('.day-toggle').forEach(function(toggle) {
+        toggle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var dayBlock = this.closest('.day-block');
+            if (dayBlock) {
+                dayBlock.classList.toggle('open');
+            }
+        });
+    });
+
+    document.querySelectorAll('.day-enabled').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+            var dayBlock = this.closest('.day-block');
+            if (this.checked) {
+                dayBlock.classList.add('open');
+            } else {
+                dayBlock.classList.remove('open');
+            }
+        });
+    });
+
+    // ---- Дерево тем ----
+    var rootCheckboxes = document.querySelectorAll('.root-checkbox');
+    var childCheckboxes = document.querySelectorAll('.child-checkbox');
+
+    function updateRootState(rootId, day) {
+        var children = document.querySelectorAll('.child-checkbox[data-day="' + day + '"][data-root-id="' + rootId + '"]');
+        var root = document.querySelector('.root-checkbox[data-day="' + day + '"][data-root-id="' + rootId + '"]');
+        var checkedCount = 0;
+        children.forEach(function(ch) { if (ch.checked) checkedCount++; });
+        if (checkedCount === 0) {
+            root.checked = false;
+            root.indeterminate = false;
+        } else if (checkedCount === children.length) {
+            root.checked = true;
+            root.indeterminate = false;
+        } else {
+            root.checked = false;
+            root.indeterminate = true;
+        }
+    }
+
+    childCheckboxes.forEach(function(child) {
+        child.addEventListener('change', function() {
+            var day = this.dataset.day;
+            var rootId = this.dataset.rootId;
+            updateRootState(rootId, day);
+        });
+    });
+
+    rootCheckboxes.forEach(function(root) {
+        root.addEventListener('change', function() {
+            var day = this.dataset.day;
+            var rootId = this.dataset.rootId;
+            var children = document.querySelectorAll('.child-checkbox[data-day="' + day + '"][data-root-id="' + rootId + '"]');
+            children.forEach(function(child) {
+                child.checked = root.checked;
+            });
+            updateRootState(rootId, day);
+        });
+    });
+
+    document.querySelectorAll('.topic-header').forEach(function(header) {
+        header.addEventListener('click', function(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return;
+            var group = this.closest('.topic-group');
+            if (group) {
+                group.classList.toggle('open');
+            }
+        });
+    });
+
+    document.querySelectorAll('.expand-all').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var day = this.dataset.day;
+            var groups = document.querySelectorAll('.day-block[data-day="' + day + '"] .topic-group');
+            groups.forEach(function(g) { g.classList.add('open'); });
+        });
+    });
+    document.querySelectorAll('.collapse-all').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var day = this.dataset.day;
+            var groups = document.querySelectorAll('.day-block[data-day="' + day + '"] .topic-group');
+            groups.forEach(function(g) { g.classList.remove('open'); });
+        });
+    });
+
+    // ---- Таблица решённых задач ----
+    var collections = JSON.parse('{{ collections_json|safe }}');
+    var tasksByCollection = JSON.parse('{{ tasks_by_collection_json|safe }}');
+    var maxTaskCount = parseInt('{{ max_task_count }}') || 0;
+    var solvedTasks = JSON.parse('{{ solved_tasks_json|safe }}');
+
+    function buildSolvedTable() {
+        var table = '<table>';
+        table += '<tr><th>Сборник</th>';
+        for (var i = 1; i <= maxTaskCount; i++) {
+            table += '<th>' + i + '</th>';
+        }
+        table += '</tr>';
+        collections.forEach(function(coll) {
+            table += '<tr><td>' + coll.name + '</td>';
+            for (var i = 1; i <= maxTaskCount; i++) {
+                if (tasksByCollection[coll.id] && tasksByCollection[coll.id].includes(i)) {
+                    var checked = solvedTasks.some(function(st) { return st.collection_id == coll.id && st.number == i; });
+                    table += '<td><input type="checkbox" class="solved-checkbox" data-collection="' + coll.id + '" data-number="' + i + '" ' + (checked ? 'checked' : '') + '></td>';
+                } else {
+                    table += '<td>—</td>';
+                }
+            }
+            table += '</tr>';
+        });
+        table += '</table>';
+        return table;
+    }
+
+    var tableContainer = document.getElementById('solved-tasks-table');
+    if (tableContainer) {
+        tableContainer.innerHTML = buildSolvedTable();
+    }
+
+    function updateSolvedTasks() {
+        var solved = [];
+        document.querySelectorAll('.solved-checkbox').forEach(function(cb) {
+            if (cb.checked) {
+                solved.push({
+                    collection_id: parseInt(cb.dataset.collection),
+                    number: parseInt(cb.dataset.number)
+                });
+            }
+        });
+        var solvedInput = document.getElementById('solved-tasks');
+        if (solvedInput) {
+            solvedInput.value = JSON.stringify(solved);
+        }
+        onFieldChange();
+    }
+
+    document.querySelectorAll('.solved-checkbox').forEach(function(cb) {
+        cb.addEventListener('change', updateSolvedTasks);
+    });
+
+    var solvedToggle = document.getElementById('solved-toggle');
+    var solvedArrow = document.getElementById('solved-arrow');
+    var solvedTableContainer = document.getElementById('solved-tasks-table-container');
+
+    if (solvedToggle && solvedTableContainer) {
+        solvedToggle.addEventListener('click', function() {
+            if (solvedTableContainer.style.display === 'none') {
+                solvedTableContainer.style.display = 'block';
+                solvedTableContainer.classList.add('visible');
+                if (solvedArrow) solvedArrow.textContent = '▼';
+            } else {
+                solvedTableContainer.style.display = 'none';
+                solvedTableContainer.classList.remove('visible');
+                if (solvedArrow) solvedArrow.textContent = '▶';
+            }
+        });
+    }
+
+    // Инициализация состояния root-чекбоксов
+    rootCheckboxes.forEach(function(root) {
+        var day = root.dataset.day;
+        var rootId = root.dataset.rootId;
+        updateRootState(rootId, day);
+    });
+})();
+</script>
